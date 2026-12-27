@@ -1,3 +1,5 @@
 sarvamai
 python-dotenv
-pydantic
+pydanticfastapi
+uvicorn
+python-multipart
