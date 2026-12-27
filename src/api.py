@@ -156,13 +156,20 @@ async def ask_question(request: Request):
     facts = PROFILE_FACTS.get(profile_id, [])
 
     try:
-        return run_qa_pipeline(
+        res = run_qa_pipeline(
             context_facts=facts,
             user_text=user_text,
             audio_path=audio_path,
             target_lang=target_lang,
             output_audio="output.wav",
         )
+        return {
+            "answer": res.get("answer_translated") or res.get("answer_en") or "",
+            "transcript": res.get("query") or user_text or "",
+            "sources": facts,
+            "audio_url": None,
+            "intent": res.get("intent"),
+        }
     finally:
         if audio_path and os.path.exists(audio_path):
             os.remove(audio_path)

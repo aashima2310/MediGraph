@@ -45,6 +45,12 @@ final databaseRepositoryProvider = Provider<DatabaseMedicalRepository?>((ref) {
 
 final medicalRepositoryProvider = Provider<MedicalRepository>((ref) {
   final database = ref.watch(databaseRepositoryProvider);
+  if (database != null && AppConfig.apiBaseUrl.isNotEmpty) {
+    return ApiMedicalRepository(
+      Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl)),
+      local: database,
+    );
+  }
   if (database != null) return database;
   if (AppConfig.useMock) return MockMedicalRepository();
   if (AppConfig.apiBaseUrl.isEmpty) {
