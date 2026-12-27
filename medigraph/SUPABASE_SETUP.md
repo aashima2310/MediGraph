@@ -8,10 +8,11 @@ that workspace for every table and file operation.
 
 ## Run against the linked project
 
-`supabase.runtime.json` is a local ignored file containing the project URL and
-publishable key. Copy `supabase.runtime.example.json` to that filename and
-replace the placeholder key with the project's publishable key. Start the app
-from this directory with:
+The app includes this project's public URL and publishable key as its default,
+so a normal Flutter or IDE launch connects to Supabase. `supabase.runtime.json`
+is an optional local override. Copy `supabase.runtime.example.json` to that
+filename and replace the placeholder key if you need a different project.
+Start the app from this directory with:
 
 ```powershell
 .\run-supabase.ps1
