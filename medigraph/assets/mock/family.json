@@ -1,0 +1,32 @@
+{
+  "profiles": [
+    {"id": "p1", "name": "Riya", "relationship": "Self"},
+    {"id": "p2", "name": "Maa", "relationship": "Mother"},
+    {"id": "p3", "name": "Papa", "relationship": "Father"}
+  ],
+  "facts": [
+    {
+      "profile_id": "p1", "type": "lab", "name": "Hemoglobin",
+      "value": "13.4", "unit": "g/dL", "ref_range": "12–16",
+      "date": "2026-12-18", "doc_id": "d1", "page": 1,
+      "box": [0.12, 0.24, 0.87, 0.31], "confidence": 0.98, "status": "confirmed"
+    },
+    {
+      "profile_id": "p1", "type": "lab", "name": "Vitamin D",
+      "value": "32", "unit": "ng/mL", "ref_range": "30–100",
+      "date": "2026-11-02", "doc_id": "d2", "page": 2,
+      "box": [0.12, 0.35, 0.87, 0.42], "confidence": 0.96, "status": "confirmed"
+    },
+    {
+      "profile_id": "p1", "type": "lab", "name": "Hemoglobin",
+      "value": "12.9", "unit": "g/dL", "ref_range": "12–16",
+      "date": "2026-06-18", "doc_id": "d3", "page": 1,
+      "box": [0.12, 0.24, 0.87, 0.31], "confidence": 0.97, "status": "confirmed"
+    }
+  ],
+  "documents": [
+    {"id": "d1", "title": "Blood report", "date": "2026-12-18"},
+    {"id": "d2", "title": "Prescription", "date": "2026-11-02"},
+    {"id": "d3", "title": "Routine blood panel", "date": "2026-06-18", "status": "needs review"}
+  ]
+}

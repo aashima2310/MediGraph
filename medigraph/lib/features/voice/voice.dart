@@ -1,0 +1,228 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:record/record.dart';
+
+import '../../core/routes.dart';
+import '../../core/theme.dart';
+import '../../data/models.dart';
+import '../../widgets/controls.dart';
+import '../../widgets/screen.dart';
+import '../../widgets/visuals.dart';
+
+/// Wrap mono, 16-bit PCM samples in a WAV container for playback and upload.
+Uint8List pcmToWav(Uint8List pcm, {int sampleRate = 16000}) {
+  final header = ByteData(44);
+  void tag(int offset, String value) {
+    for (var i = 0; i < value.length; i++) {
+      header.setUint8(offset + i, value.codeUnitAt(i));
+    }
+  }
+
+  tag(0, 'RIFF');
+  header.setUint32(4, 36 + pcm.length, Endian.little);
+  tag(8, 'WAVE');
+  tag(12, 'fmt ');
+  header.setUint32(16, 16, Endian.little);
+  header.setUint16(20, 1, Endian.little);
+  header.setUint16(22, 1, Endian.little);
+  header.setUint32(24, sampleRate, Endian.little);
+  header.setUint32(28, sampleRate * 2, Endian.little);
+  header.setUint16(32, 2, Endian.little);
+  header.setUint16(34, 16, Endian.little);
+  tag(36, 'data');
+  header.setUint32(40, pcm.length, Endian.little);
+  return (BytesBuilder(copy: false)
+        ..add(header.buffer.asUint8List())
+        ..add(pcm))
+      .takeBytes();
+}
+
+class VoiceScreen extends StatefulWidget {
+  const VoiceScreen({super.key});
+  @override
+  State<VoiceScreen> createState() => _VoiceScreenState();
+}
+
+class _VoiceScreenState extends State<VoiceScreen> {
+  final _recorder = AudioRecorder();
+  final _player = AudioPlayer();
+  StreamSubscription<Uint8List>? _subscription;
+  BytesBuilder _pcm = BytesBuilder();
+  Uint8List? _wav;
+  bool _recording = false;
+  bool _busy = false;
+  bool _micOff = false;
+  String? _error;
+
+  Future<void> _start() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _micOff = false;
+    });
+    try {
+      if (!await _recorder.hasPermission()) {
+        if (mounted) setState(() => _micOff = true);
+        return;
+      }
+      await _player.stop();
+      _pcm = BytesBuilder();
+      final stream = await _recorder.startStream(
+        const RecordConfig(
+          encoder: AudioEncoder.pcm16bits,
+          sampleRate: 16000,
+          numChannels: 1,
+        ),
+      );
+      _subscription = stream.listen(_pcm.add);
+      if (mounted) {
+        setState(() {
+          _recording = true;
+          _wav = null;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _micOff = true;
+          _error = 'Microphone is unavailable on this device.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _stop() async {
+    setState(() => _busy = true);
+    try {
+      await _recorder.stop();
+      await _subscription?.cancel();
+      final bytes = _pcm.takeBytes();
+      if (mounted) {
+        setState(() {
+          _recording = false;
+          _wav = bytes.isEmpty ? null : pcmToWav(bytes);
+          if (bytes.isEmpty) _error = 'No audio was captured. Try again.';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _recording = false;
+          _error = 'Could not stop recording.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _play() async {
+    try {
+      await _player.setAudioSource(
+        AudioSource.uri(Uri.dataFromBytes(_wav!, mimeType: 'audio/wav')),
+      );
+      await _player.play();
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not play this recording.');
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_subscription?.cancel());
+    unawaited(_recorder.dispose());
+    unawaited(_player.dispose());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ScreenFrame(
+    title: _micOff ? 'Microphone off' : 'Voice question',
+    subtitle: _micOff
+        ? 'Allow microphone access to record a question'
+        : 'Record a question about your records',
+    icon: _micOff ? Icons.mic_off_rounded : Icons.mic_rounded,
+    back: true,
+    children: [
+      SurfaceCard(
+        child: Column(
+          children: [
+            Icon(
+              _micOff ? Icons.mic_off_rounded : Icons.mic_rounded,
+              size: 52,
+              color: _micOff ? AppColors.danger : AppColors.pink,
+            ),
+            VoiceWaveform(active: _recording),
+          ],
+        ),
+      ),
+      PrimaryButton(
+        label: _micOff
+            ? 'Try again'
+            : _recording
+            ? 'Stop recording'
+            : 'Start recording',
+        onPressed: _busy
+            ? null
+            : _recording
+            ? _stop
+            : _start,
+      ),
+      OutlineButton(
+        label: 'Type a question',
+        onPressed: _recording || _busy ? null : () => context.go(AppRoutes.ask),
+      ),
+      if (_wav != null && !_recording) ...[
+        OutlineButton(label: 'Play recording', onPressed: _play),
+        PrimaryButton(
+          label: 'Send recording',
+          onPressed: () =>
+              context.push(AppRoutes.askChat, extra: VoiceQuestion(_wav!)),
+        ),
+      ],
+      if (_error != null)
+        Text(_error!, style: const TextStyle(color: AppColors.danger)),
+    ],
+  );
+}
+
+class AnswerPlayback extends StatefulWidget {
+  const AnswerPlayback({super.key, required this.url});
+  final String url;
+  @override
+  State<AnswerPlayback> createState() => _AnswerPlaybackState();
+}
+
+class _AnswerPlaybackState extends State<AnswerPlayback> {
+  final _player = AudioPlayer();
+  bool _failed = false;
+  @override
+  void dispose() {
+    unawaited(_player.dispose());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      OutlineButton(
+        label: 'Play answer',
+        onPressed: () async {
+          try {
+            await _player.setUrl(widget.url);
+            await _player.play();
+          } catch (_) {
+            if (mounted) setState(() => _failed = true);
+          }
+        },
+      ),
+      if (_failed) const Text('Audio playback is unavailable.'),
+    ],
+  );
+}
