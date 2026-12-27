@@ -14,6 +14,9 @@ is an optional local override. Copy `supabase.runtime.example.json` to that
 filename and replace the placeholder key if you need a different project.
 Start the app from this directory with:
 
+On Windows, the app registers the `medigraph://` callback for the current user
+at startup and forwards OAuth callbacks to the running window.
+
 ```powershell
 .\run-supabase.ps1
 ```
