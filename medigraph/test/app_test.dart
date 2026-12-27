@@ -26,6 +26,7 @@ Future<void> openDemo(WidgetTester tester) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        supabaseClientProvider.overrideWithValue(null),
         profilesProvider.overrideWith(
           (ref) async => const [
             FamilyProfile(id: 'p1', name: 'Riya', relationship: 'Self'),

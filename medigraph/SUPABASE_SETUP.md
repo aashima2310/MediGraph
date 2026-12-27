@@ -44,6 +44,11 @@ Dashboard:
    `https://sbbplsvkbfmyiwplzksl.supabase.co/auth/v1/callback`
 4. In Supabase **Authentication → URL Configuration**, add
    `medigraph://login-callback/` to **Additional Redirect URLs**.
+   When running the Flutter Web app locally in Edge or Chrome, also allow
+   `http://localhost:*/**` (and `http://127.0.0.1:*/**` if you use that host).
+   The app redirects web sign-ins back to the current web origin, even when the
+   runtime config contains the native `medigraph://` callback. Add the exact
+   production web origin to the allow list before deploying the web app.
 5. Save and try **Continue with Google** in the app.
 
 The app scheme is registered in the Android and iOS projects. Google provider

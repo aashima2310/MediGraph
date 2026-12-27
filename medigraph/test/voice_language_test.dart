@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:medigraph/core/language.dart';
+import 'package:medigraph/data/providers.dart';
 import 'package:medigraph/features/ask/ask.dart';
 import 'package:medigraph/features/voice/voice.dart';
 import 'package:medigraph/widgets/language_selector.dart';
@@ -25,7 +26,9 @@ void main() {
   });
 
   testWidgets('Language selection updates shared translations', (tester) async {
-    final container = ProviderContainer();
+    final container = ProviderContainer(
+      overrides: [supabaseClientProvider.overrideWithValue(null)],
+    );
     addTearDown(container.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:medigraph/data/claim_checklist.dart';
 import 'package:medigraph/data/models.dart';
+import 'package:medigraph/data/providers.dart';
 import 'package:medigraph/data/record_insights.dart';
 import 'package:medigraph/data/upload_previews.dart';
 import 'package:medigraph/data/workspace.dart';
@@ -20,7 +21,10 @@ void main() {
     'Follow-ups require confirmation after editing and stay profile scoped',
     () async {
       final container = ProviderContainer(
-        overrides: [reminderStoreProvider.overrideWith(_EmptyReminders.new)],
+        overrides: [
+          supabaseClientProvider.overrideWithValue(null),
+          reminderStoreProvider.overrideWith(_EmptyReminders.new),
+        ],
       );
       addTearDown(container.dispose);
       await container.read(reminderStoreProvider.future);

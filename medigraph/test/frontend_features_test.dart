@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:medigraph/core/router.dart';
 import 'package:medigraph/data/claim_checklist.dart';
 import 'package:medigraph/data/models.dart';
+import 'package:medigraph/data/providers.dart';
 import 'package:medigraph/data/record_insights.dart';
 import 'package:medigraph/data/upload_previews.dart';
 import 'package:medigraph/main.dart';
@@ -71,7 +72,9 @@ void main() {
   });
 
   test('Session checklists and image previews are scoped to profiles', () {
-    final container = ProviderContainer();
+    final container = ProviderContainer(
+      overrides: [supabaseClientProvider.overrideWithValue(null)],
+    );
     addTearDown(container.dispose);
     final claims = container.read(claimChecklistsProvider.notifier);
     claims.toggle('p1', '0');
@@ -91,7 +94,9 @@ void main() {
   testWidgets('Search, graph and claim checklist are reachable', (
     tester,
   ) async {
-    final container = ProviderContainer();
+    final container = ProviderContainer(
+      overrides: [supabaseClientProvider.overrideWithValue(null)],
+    );
     addTearDown(container.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(

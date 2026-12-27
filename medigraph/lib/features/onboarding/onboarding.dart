@@ -96,6 +96,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   final _fullName = TextEditingController();
   final _phone = TextEditingController();
   bool _createAccount = false;
+  bool _showPassword = false;
   bool _busy = false;
   String? _error;
   @override
@@ -267,7 +268,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             AppInput(
               label: 'Password',
               controller: _password,
-              obscureText: true,
+              obscureText: !_showPassword,
+              suffixIcon: IconButton(
+                tooltip: _showPassword ? 'Hide password' : 'Show password',
+                onPressed: () => setState(() => _showPassword = !_showPassword),
+                icon: Icon(
+                  _showPassword ? Icons.visibility_off : Icons.visibility,
+                ),
+              ),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: AppSpacing.gap),

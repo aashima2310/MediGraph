@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:medigraph/core/router.dart';
+import 'package:medigraph/data/providers.dart';
 import 'package:medigraph/main.dart';
 import 'package:medigraph/widgets/result_bars.dart';
 import 'package:medigraph/widgets/scaffold.dart';
@@ -90,7 +91,9 @@ void main() {
           tester.view.resetDevicePixelRatio();
           tester.platformDispatcher.clearTextScaleFactorTestValue();
         });
-        final container = ProviderContainer();
+        final container = ProviderContainer(
+          overrides: [supabaseClientProvider.overrideWithValue(null)],
+        );
         addTearDown(container.dispose);
         await tester.pumpWidget(
           UncontrolledProviderScope(

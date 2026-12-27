@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:medigraph/data/providers.dart';
 import 'package:medigraph/features/onboarding/onboarding.dart';
 import 'package:medigraph/widgets/header_art.dart';
 import 'package:medigraph/widgets/hero_illustration.dart';
@@ -19,8 +20,9 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
     await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(
+      ProviderScope(
+        overrides: [supabaseClientProvider.overrideWithValue(null)],
+        child: const MaterialApp(
           home: MediaQuery(
             data: MediaQueryData(size: Size(360, 640), disableAnimations: true),
             child: WelcomeScreen(),
@@ -41,7 +43,10 @@ void main() {
 
   testWidgets('Welcome offers language selection', (tester) async {
     await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: WelcomeScreen())),
+      ProviderScope(
+        overrides: [supabaseClientProvider.overrideWithValue(null)],
+        child: const MaterialApp(home: WelcomeScreen()),
+      ),
     );
     await tester.ensureVisible(find.text('English'));
     await tester.tap(find.text('English'));

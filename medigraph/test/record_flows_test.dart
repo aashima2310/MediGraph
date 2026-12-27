@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:medigraph/core/router.dart';
 import 'package:medigraph/data/providers.dart';
 import 'package:medigraph/data/mock_medical_repository.dart';
+import 'package:medigraph/data/models.dart';
 import 'package:medigraph/data/workspace.dart';
 import 'package:medigraph/main.dart';
 
@@ -61,12 +62,38 @@ class FixtureReminders extends ReminderStore {
 
 ProviderContainer fixtureContainer() => ProviderContainer(
   overrides: [
+    supabaseClientProvider.overrideWithValue(null),
     medicalRepositoryProvider.overrideWithValue(
       MockMedicalRepository(bundle: FixtureBundle()),
     ),
     reminderStoreProvider.overrideWith(FixtureReminders.new),
   ],
 );
+
+class ReviewFixtureRepository extends MockMedicalRepository {
+  ReviewFixtureRepository({required super.bundle});
+
+  @override
+  Future<Json> job(String jobId) async => {
+    'status': 'needs review',
+    'facts': [
+      MedicalFact(
+        profileId: 'p1',
+        type: 'lab',
+        name: 'Hemoglobin',
+        value: '13.4',
+        unit: 'g/dL',
+        refRange: '12–16',
+        date: DateTime(2026, 11, 12),
+        docId: jobId,
+        page: 1,
+        box: const [.1, .2, .8, .3],
+        confidence: .7,
+        status: 'needs review',
+      ).toJson(),
+    ],
+  };
+}
 
 void main() {
   testWidgets('Redesigned pages fit a small phone and Ask accepts questions', (
@@ -106,7 +133,15 @@ void main() {
   testWidgets('Sample report requires approval and opens its source', (
     tester,
   ) async {
-    final container = fixtureContainer();
+    final container = ProviderContainer(
+      overrides: [
+        supabaseClientProvider.overrideWithValue(null),
+        medicalRepositoryProvider.overrideWithValue(
+          ReviewFixtureRepository(bundle: FixtureBundle()),
+        ),
+        reminderStoreProvider.overrideWith(FixtureReminders.new),
+      ],
+    );
     addTearDown(container.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(

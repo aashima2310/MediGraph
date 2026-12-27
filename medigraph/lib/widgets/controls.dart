@@ -160,6 +160,7 @@ class AppInput extends StatelessWidget {
     this.maxLines = 1,
     this.minLines,
     this.obscureText = false,
+    this.suffixIcon,
   });
   final String label;
   final String? hint;
@@ -169,6 +170,7 @@ class AppInput extends StatelessWidget {
   final int maxLines;
   final int? minLines;
   final bool obscureText;
+  final Widget? suffixIcon;
   @override
   Widget build(BuildContext context) => TextField(
     controller: controller,
@@ -177,6 +179,10 @@ class AppInput extends StatelessWidget {
     maxLines: maxLines,
     minLines: minLines,
     obscureText: obscureText,
-    decoration: InputDecoration(labelText: tr(context, label), hintText: hint),
+    decoration: InputDecoration(
+      labelText: tr(context, label),
+      hintText: hint,
+      suffixIcon: suffixIcon,
+    ),
   );
 }
