@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/routes.dart';
 import '../../core/theme.dart';
 import '../../core/language.dart';
+import '../../core/config.dart';
+import '../../data/providers.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/hero_illustration.dart';
 import '../../widgets/language_selector.dart';
@@ -80,19 +84,137 @@ class WelcomeScreen extends StatelessWidget {
   );
 }
 
-// These screens are a local demo of the requested sign-in UI.
-class SignInScreen extends StatefulWidget {
+class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
   @override
-  State<SignInScreen> createState() => _SignInScreenState();
+  ConsumerState<SignInScreen> createState() => _SignInScreenState();
 }
 
-class _SignInScreenState extends State<SignInScreen> {
+class _SignInScreenState extends ConsumerState<SignInScreen> {
   final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _fullName = TextEditingController();
+  final _phone = TextEditingController();
+  bool _createAccount = false;
+  bool _busy = false;
+  String? _error;
   @override
   void dispose() {
     _email.dispose();
+    _password.dispose();
+    _fullName.dispose();
+    _phone.dispose();
     super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final client = ref.read(supabaseClientProvider);
+    if (client == null) {
+      if (AppConfig.useMock) {
+        context.go(AppRoutes.home);
+      } else {
+        setState(() => _error = 'Supabase is not configured for this build.');
+      }
+      return;
+    }
+    if (_email.text.trim().isEmpty ||
+        _password.text.length < 8 ||
+        (_createAccount && _fullName.text.trim().isEmpty)) {
+      setState(
+        () => _error = _createAccount
+            ? 'Enter your full name, email, and a password with at least 8 characters.'
+            : 'Enter your email and a password with at least 8 characters.',
+      );
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      if (_createAccount) {
+        final response = await client.auth.signUp(
+          email: _email.text.trim(),
+          password: _password.text,
+          emailRedirectTo: AppConfig.authRedirectUrl,
+          data: {
+            'full_name': _fullName.text.trim(),
+            if (_phone.text.trim().isNotEmpty) 'phone': _phone.text.trim(),
+          },
+        );
+        if (response.session == null && mounted) {
+          setState(
+            () => _error =
+                'Check your email to confirm your account, then sign in.',
+          );
+        } else if (mounted) {
+          context.go(AppRoutes.home);
+        }
+      } else {
+        await client.auth.signInWithPassword(
+          email: _email.text.trim(),
+          password: _password.text,
+        );
+        if (mounted) context.go(AppRoutes.home);
+      }
+    } on AuthException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error =
+              'Could not connect. Check your project URL and try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _google() async {
+    final client = ref.read(supabaseClientProvider);
+    if (client == null) {
+      setState(() => _error = 'Configure Supabase to use Google sign-in.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: AppConfig.authRedirectUrl,
+      );
+    } on AuthException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error =
+              'Google sign-in could not start. Check Google provider settings in Supabase.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _resetPassword() async {
+    final client = ref.read(supabaseClientProvider);
+    if (client == null || _email.text.trim().isEmpty) {
+      setState(() => _error = 'Enter your email first.');
+      return;
+    }
+    try {
+      await client.auth.resetPasswordForEmail(
+        _email.text.trim(),
+        redirectTo: AppConfig.authRedirectUrl,
+      );
+      if (mounted) setState(() => _error = 'Password reset email sent.');
+    } on AuthException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    }
   }
 
   @override
@@ -107,38 +229,96 @@ class _SignInScreenState extends State<SignInScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SectionTitle('Welcome back'),
+            SectionTitle(
+              _createAccount ? 'Create your account' : 'Welcome back',
+            ),
             const SizedBox(height: AppSpacing.small),
             Text(
-              tr(context, 'Enter your email to continue.'),
+              tr(
+                context,
+                _createAccount
+                    ? 'Create an account to save your records.'
+                    : 'Sign in to open your family records.',
+              ),
               style: AppTextStyles.cardSubtitle,
             ),
             const SizedBox(height: AppSpacing.gap),
+            if (_createAccount) ...[
+              AppInput(
+                label: 'Full name',
+                controller: _fullName,
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: AppSpacing.gap),
+              AppInput(
+                label: 'Phone number (optional)',
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+              ),
+              const SizedBox(height: AppSpacing.gap),
+            ],
             AppInput(
               label: 'Email',
-              hint: 'asha@example.com',
+              hint: 'you@example.com',
               controller: _email,
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: AppSpacing.gap),
-            PrimaryButton(
-              label: 'Continue',
-              onPressed: _email.text.trim().isEmpty
-                  ? null
-                  : () => context.push(AppRoutes.enterCode),
+            AppInput(
+              label: 'Password',
+              controller: _password,
+              obscureText: true,
+              onChanged: (_) => setState(() {}),
             ),
+            const SizedBox(height: AppSpacing.gap),
+            PrimaryButton(
+              label: _busy
+                  ? 'Please wait…'
+                  : _createAccount
+                  ? 'Sign up'
+                  : 'Sign in',
+              onPressed: _busy ? null : _submit,
+            ),
+            if (!_createAccount)
+              TextButton(
+                onPressed: _busy ? null : _resetPassword,
+                child: const Text('Forgot password?'),
+              ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _google,
+              icon: const Icon(Icons.account_circle_outlined),
+              label: const Text('Continue with Google'),
+            ),
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => setState(() {
+                      _createAccount = !_createAccount;
+                      _error = null;
+                    }),
+              child: Text(
+                _createAccount
+                    ? 'Already have an account? Sign in'
+                    : 'New to MediGraph? Create account',
+              ),
+            ),
+            if (_error != null)
+              Text(_error!, style: const TextStyle(color: AppColors.danger)),
           ],
         ),
       ),
-      Text(
-        tr(context, 'Demo sign-in uses local sample data.'),
-        textAlign: TextAlign.center,
-        style: AppTextStyles.cardSubtitle,
-      ),
-      OutlineButton(
-        label: 'Explore demo',
-        onPressed: () => context.go(AppRoutes.home),
-      ),
+      if (!AppConfig.supabaseEnabled)
+        Text(
+          'Supabase is not configured. Demo access is available below.',
+          textAlign: TextAlign.center,
+          style: AppTextStyles.cardSubtitle,
+        ),
+      if (!AppConfig.supabaseEnabled)
+        OutlineButton(
+          label: 'Explore demo',
+          onPressed: () => context.go(AppRoutes.home),
+        ),
     ],
   );
 }

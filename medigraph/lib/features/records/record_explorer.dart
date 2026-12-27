@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/formatting.dart';
+import '../../core/config.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../data/record_insights.dart';
+import '../../data/record_graph.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/screen.dart';
 import '../../widgets/status.dart';
@@ -96,44 +98,49 @@ class RecordGraphScreen extends ConsumerWidget {
       icon: Icons.account_tree_outlined,
       back: true,
       children: [
-        ref
-            .watch(timelineProvider(id))
-            .when(
-              loading: () => const LoadingState(),
-              error: (_, _) => RetryButton(
-                onPressed: () => ref.invalidate(timelineProvider(id)),
+        if (AppConfig.graphApiBaseUrl.isNotEmpty)
+          ref
+              .watch(graphApiProvider(id))
+              .when(
+                loading: () => const LoadingState(),
+                error: (_, _) => RetryButton(
+                  onPressed: () => ref.invalidate(graphApiProvider(id)),
+                ),
+                data: (graph) => graph.nodes.length <= 1
+                    ? const LocalText(
+                        'No recorded facts are available to connect.',
+                      )
+                    : _RecordGraph(graph: graph),
+              )
+        else
+          ref
+              .watch(timelineProvider(id))
+              .when(
+                loading: () => const LoadingState(),
+                error: (_, _) => RetryButton(
+                  onPressed: () => ref.invalidate(timelineProvider(id)),
+                ),
+                data: (facts) => facts.isEmpty
+                    ? const LocalText(
+                        'No recorded facts are available to connect.',
+                      )
+                    : _RecordGraph(
+                        graph: MedicalGraph.fromRecords(
+                          id,
+                          name,
+                          facts,
+                          documents,
+                        ),
+                      ),
               ),
-              data: (facts) => facts.isEmpty
-                  ? const LocalText(
-                      'No recorded facts are available to connect.',
-                    )
-                  : _RecordGraph(
-                      name: name,
-                      facts: facts,
-                      documents: documents,
-                    ),
-            ),
       ],
     );
   }
 }
 
-class _Node {
-  const _Node(this.label, this.kind, this.fact);
-  final String label;
-  final String kind;
-  final MedicalFact? fact;
-}
-
 class _RecordGraph extends StatefulWidget {
-  const _RecordGraph({
-    required this.name,
-    required this.facts,
-    required this.documents,
-  });
-  final String name;
-  final List<MedicalFact> facts;
-  final List<MedicalDocument> documents;
+  const _RecordGraph({required this.graph});
+  final MedicalGraph graph;
   @override
   State<_RecordGraph> createState() => _RecordGraphState();
 }
@@ -150,39 +157,21 @@ class _RecordGraphState extends State<_RecordGraph> {
 
   @override
   Widget build(BuildContext context) {
-    final columns = <List<_Node>>[
-      [_Node(widget.name, 'Patient', null)],
-      [],
-      [],
-      [],
+    final columns = List.generate(4, (_) => <GraphNode>[]);
+    final positions = <String, (int, int)>{};
+    for (final node in widget.graph.nodes) {
+      positions[node.id] = (node.column, columns[node.column].length);
+      columns[node.column].add(node);
+    }
+    final edges = <(int, int, int, int)>[
+      for (final edge in widget.graph.edges)
+        (
+          positions[edge.$1]!.$1,
+          positions[edge.$1]!.$2,
+          positions[edge.$2]!.$1,
+          positions[edge.$2]!.$2,
+        ),
     ];
-    final docIndex = <String, int>{};
-    final testIndex = <String, int>{};
-    final edges = <(int, int, int, int)>[];
-    for (final fact in widget.facts) {
-      final document = widget.documents
-          .where((d) => d.id == fact.docId)
-          .firstOrNull;
-      final d = docIndex.putIfAbsent(fact.docId, () {
-        columns[1].add(
-          _Node(document?.title ?? 'Document ${fact.docId}', 'Document', fact),
-        );
-        return columns[1].length - 1;
-      });
-      final r = columns[2].length;
-      columns[2].add(
-        _Node('${fact.name}: ${fact.value} ${fact.unit}', 'Result', fact),
-      );
-      final t = testIndex.putIfAbsent(fact.name.trim().toLowerCase(), () {
-        columns[3].add(_Node(fact.name, 'Test', fact));
-        return columns[3].length - 1;
-      });
-      edges.add((1, d, 2, r));
-      edges.add((2, r, 3, t));
-    }
-    for (var i = 0; i < columns[1].length; i++) {
-      edges.add((0, 0, 1, i));
-    }
     final nodes = [for (final column in columns) ...column];
     final selected = nodes[math.min(_selected, nodes.length - 1)];
     final rows = columns.map((c) => c.length).reduce(math.max);
@@ -302,7 +291,7 @@ class _GraphNode extends StatelessWidget {
     required this.selected,
     required this.onTap,
   });
-  final _Node node;
+  final GraphNode node;
   final bool selected;
   final VoidCallback onTap;
   @override

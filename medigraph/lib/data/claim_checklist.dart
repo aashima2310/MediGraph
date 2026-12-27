@@ -1,12 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-class ClaimItem {
-  const ClaimItem(this.id, this.label, {this.checked = false});
-  final int id;
-  final String label;
-  final bool checked;
-  ClaimItem toggle() => ClaimItem(id, label, checked: !checked);
-}
+import '../core/config.dart';
+import 'models.dart';
+import 'providers.dart';
 
 /// Editable session checklist. Backend persistence can be connected later.
 class ClaimChecklists extends Notifier<Map<String, List<ClaimItem>>> {
@@ -17,12 +12,12 @@ class ClaimChecklists extends Notifier<Map<String, List<ClaimItem>>> {
   List<ClaimItem> items(String profileId) =>
       state[profileId] ??
       const [
-        ClaimItem(0, 'Policy document'),
-        ClaimItem(1, 'Medical bills'),
-        ClaimItem(2, 'Discharge summary'),
+        ClaimItem('0', 'Policy document'),
+        ClaimItem('1', 'Medical bills'),
+        ClaimItem('2', 'Discharge summary'),
       ];
 
-  void toggle(String profileId, int id) => _update(profileId, [
+  void toggle(String profileId, String id) => _update(profileId, [
     for (final item in items(profileId))
       if (item.id == id) item.toggle() else item,
   ]);
@@ -31,11 +26,11 @@ class ClaimChecklists extends Notifier<Map<String, List<ClaimItem>>> {
     if (label.trim().isEmpty) return;
     _update(profileId, [
       ...items(profileId),
-      ClaimItem(_nextId++, label.trim()),
+      ClaimItem('local-${_nextId++}', label.trim()),
     ]);
   }
 
-  void remove(String profileId, int id) => _update(
+  void remove(String profileId, String id) => _update(
     profileId,
     items(profileId).where((item) => item.id != id).toList(),
   );
@@ -48,3 +43,43 @@ final claimChecklistsProvider =
     NotifierProvider<ClaimChecklists, Map<String, List<ClaimItem>>>(
       ClaimChecklists.new,
     );
+
+/// Document selections for a claim in this session.
+class ClaimAttachments extends Notifier<Map<String, Set<String>>> {
+  @override
+  Map<String, Set<String>> build() => const {};
+
+  void toggle(String profileId, String docId) {
+    final selected = Set<String>.of(state[profileId] ?? const {});
+    if (!selected.remove(docId)) selected.add(docId);
+    state = {...state, profileId: selected};
+  }
+}
+
+final claimAttachmentsProvider =
+    NotifierProvider<ClaimAttachments, Map<String, Set<String>>>(
+      ClaimAttachments.new,
+    );
+
+final claimWorkspaceProvider = FutureProvider.family<ClaimWorkspace, String>((
+  ref,
+  profileId,
+) async {
+  final database = ref.watch(databaseRepositoryProvider);
+  if (database != null) return database.claimWorkspace(profileId);
+  if (!AppConfig.useMock) {
+    return const ClaimWorkspace('', [], {});
+  }
+  final state =
+      ref.watch(claimChecklistsProvider)[profileId] ??
+      const [
+        ClaimItem('0', 'Policy document'),
+        ClaimItem('1', 'Medical bills'),
+        ClaimItem('2', 'Discharge summary'),
+      ];
+  return ClaimWorkspace(
+    'demo',
+    state,
+    ref.watch(claimAttachmentsProvider)[profileId] ?? const {},
+  );
+});

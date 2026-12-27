@@ -20,6 +20,7 @@ import '../../data/record_insights.dart';
 import '../../data/upload_previews.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/original_image_preview.dart';
+import '../../widgets/original_pdf_preview.dart';
 import '../../widgets/screen.dart';
 import '../../widgets/status.dart';
 import '../../widgets/visuals.dart';
@@ -69,9 +70,15 @@ class _AddDocumentScreenState extends ConsumerState<AddDocumentScreen> {
             ref.read(selectedProfileProvider),
           );
       if (mounted) {
-        ref
-            .read(uploadPreviewsProvider.notifier)
-            .stage(result['job_id'] as String, name, Uint8List.fromList(bytes));
+        if (!sample) {
+          ref
+              .read(uploadPreviewsProvider.notifier)
+              .stage(
+                result['job_id'] as String,
+                name,
+                Uint8List.fromList(bytes),
+              );
+        }
         context.push(AppRoutes.reading(result['job_id'] as String));
       }
     } catch (error) {
@@ -327,6 +334,23 @@ class _ReviewFactsState extends ConsumerState<_ReviewFacts> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      if (_facts.isEmpty) ...[
+        const SurfaceCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SectionTitle('Document stored'),
+              Text(
+                'The original file is saved to your private MediGraph storage. Automatic value extraction is not connected yet.',
+              ),
+            ],
+          ),
+        ),
+        PrimaryButton(
+          label: 'View documents',
+          onPressed: () => context.go(AppRoutes.documents),
+        ),
+      ],
       if (_facts.isEmpty) const Text('No values were found.'),
       for (var i = 0; i < _facts.length; i++) ...[
         SurfaceCard(
@@ -404,7 +428,14 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
           runSpacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            for (final filter in ['All', 'Tests', 'Visits'])
+            for (final filter in [
+              'All',
+              'Tests',
+              'Visits',
+              'Prescriptions',
+              'Follow-ups',
+              'Admissions',
+            ])
               ChoiceChip(
                 label: Text(tr(context, filter)),
                 selected: _filter == filter,
@@ -443,21 +474,21 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                     .where(
                       (f) =>
                           (_filter == 'All' ||
-                              (_filter == 'Tests' &&
-                                  [
-                                    'lab',
-                                    'test',
-                                    'tests',
-                                  ].contains(f.type.toLowerCase())) ||
-                              (_filter == 'Visits' &&
-                                  [
-                                    'visit',
-                                    'visits',
-                                    'consultation',
-                                  ].contains(f.type.toLowerCase()))) &&
+                              timelineCategory(f.type) ==
+                                  switch (_filter) {
+                                    'Tests' => TimelineCategory.tests,
+                                    'Visits' => TimelineCategory.visits,
+                                    'Prescriptions' =>
+                                      TimelineCategory.prescriptions,
+                                    'Follow-ups' => TimelineCategory.followUps,
+                                    'Admissions' => TimelineCategory.admissions,
+                                    _ => TimelineCategory.other,
+                                  }) &&
                           (_range == null ||
                               (!f.date.isBefore(_range!.start) &&
-                                  !f.date.isAfter(_range!.end))),
+                                  f.date.isBefore(
+                                    _range!.end.add(const Duration(days: 1)),
+                                  ))),
                     )
                     .toList()
                   ..sort((a, b) => b.date.compareTo(a.date));
@@ -503,11 +534,27 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                           children: [
                             for (final f in entry.value) ...[
                               InfoCard(
-                                icon: Icons.description_outlined,
+                                icon: switch (timelineCategory(f.type)) {
+                                  TimelineCategory.tests =>
+                                    Icons.science_outlined,
+                                  TimelineCategory.visits =>
+                                    Icons.medical_services_outlined,
+                                  TimelineCategory.prescriptions =>
+                                    Icons.medication_outlined,
+                                  TimelineCategory.followUps =>
+                                    Icons.event_repeat_outlined,
+                                  TimelineCategory.admissions =>
+                                    Icons.local_hospital_outlined,
+                                  TimelineCategory.other =>
+                                    Icons.description_outlined,
+                                },
                                 color: AppColors.violet,
                                 title: f.name,
-                                subtitle:
-                                    '${f.value} ${f.unit} · Page ${f.page}',
+                                subtitle: [
+                                  if (f.value.isNotEmpty)
+                                    '${f.value} ${f.unit}'.trim(),
+                                  'Page ${f.page}',
+                                ].join(' · '),
                                 onTap: () => openSource(context, f),
                                 trailing: const Icon(
                                   Icons.chevron_right_rounded,
@@ -557,6 +604,13 @@ class SourceProofScreen extends ConsumerWidget {
     final docs = allowed ? ref.watch(documentsProvider(profileId)) : null;
     final doc = docs?.value?.where((d) => d.id == docId).firstOrNull;
     final image = ref.watch(uploadPreviewsProvider)['$profileId:$docId'];
+    final database = ref.watch(databaseRepositoryProvider);
+    final stored = image == null && database != null
+        ? ref.watch(originalDocumentProvider((profileId, docId)))
+        : null;
+    final bytes = image?.bytes ?? stored?.value;
+    final isPdf =
+        image?.isPdf ?? (doc?.title.toLowerCase().endsWith('.pdf') ?? false);
     final pageFacts =
         facts?.value
             ?.where((f) => f.docId == docId && f.page == page)
@@ -582,15 +636,24 @@ class SourceProofScreen extends ConsumerWidget {
                 Text('Page $page · ${displayDate(doc.date)}'),
                 const Divider(height: 28),
                 const SizedBox(height: 12),
-                if (image != null && page == 1) ...[
-                  OriginalImagePreview(
-                    bytes: image,
-                    facts: pageFacts,
-                    highlight: !AppConfig.useMock,
-                  ),
+                if (bytes != null && (isPdf || page == 1)) ...[
+                  if (isPdf)
+                    OriginalPdfPreview(
+                      bytes: bytes,
+                      sourceName: '$profileId:$docId',
+                      page: page,
+                      facts: pageFacts,
+                      highlight: !AppConfig.useMock,
+                    )
+                  else
+                    OriginalImagePreview(
+                      bytes: bytes,
+                      facts: pageFacts,
+                      highlight: !AppConfig.useMock,
+                    ),
                   if (AppConfig.useMock)
                     const Text(
-                      'Demo extraction does not describe the selected image.',
+                      'Demo extraction does not describe the selected file.',
                     ),
                 ] else
                   Container(
@@ -617,7 +680,9 @@ class SourceProofScreen extends ConsumerWidget {
                     ),
                   ),
                 const SizedBox(height: 8),
-                if (image == null || page != 1)
+                if (stored?.isLoading == true)
+                  const LinearProgressIndicator()
+                else if (bytes == null || (!isPdf && page != 1))
                   Text(
                     tr(
                       context,
@@ -626,7 +691,7 @@ class SourceProofScreen extends ConsumerWidget {
                           : 'Original file preview is unavailable.',
                     ),
                   ),
-                // TODO(backend): Retrieve stored originals, including PDFs, for preview.
+                // TODO(backend): Add extracted-value overlays after OCR is connected.
               ],
             ),
           ),

@@ -14,6 +14,30 @@ import '../../widgets/screen.dart';
 import '../../widgets/status.dart';
 import '../../widgets/result_bars.dart';
 import '../records/records.dart';
+import 'followup_editor.dart';
+import 'visit_summary_actions.dart';
+
+Future<void> _editFollowUp(
+  BuildContext context,
+  WidgetRef ref,
+  String profileId, [
+  Reminder? reminder,
+]) async {
+  final result = await showDialog<(String, DateTime, String)>(
+    context: context,
+    builder: (_) => FollowUpEditor(reminder: reminder),
+  );
+  if (result == null || !context.mounted) return;
+  ref
+      .read(reminderStoreProvider.notifier)
+      .saveFollowUp(
+        profileId,
+        result.$1,
+        result.$2,
+        result.$3,
+        id: reminder?.id,
+      );
+}
 
 class ComparePickerScreen extends ConsumerWidget {
   const ComparePickerScreen({super.key});
@@ -198,17 +222,17 @@ class MediRouteScreen extends ConsumerWidget {
               ),
               data: (all) {
                 final items = all.where((r) => r.profileId == id).toList();
-                final confirmed = items.where((r) => r.confirmed).length;
+                final completed = items.where((r) => r.completed).length;
                 return SurfaceCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SectionTitle(
-                        '$confirmed of ${items.length} reminders confirmed',
+                        '$completed of ${items.length} follow-ups completed',
                       ),
                       const SizedBox(height: 12),
                       LinearProgressIndicator(
-                        value: items.isEmpty ? 0 : confirmed / items.length,
+                        value: items.isEmpty ? 0 : completed / items.length,
                       ),
                       for (final item in items) ...[
                         const SizedBox(height: 12),
@@ -224,7 +248,11 @@ class MediRouteScreen extends ConsumerWidget {
                           ),
                           title: Text(item.title),
                           subtitle: Text(
-                            '${displayDate(item.date)} · ${item.confirmed ? 'Confirmed' : 'Needs your approval'}',
+                            '${displayDate(item.date)} · ${item.completed
+                                ? 'Completed'
+                                : item.confirmed
+                                ? 'Confirmed'
+                                : 'Needs your approval'}',
                           ),
                           onTap: () => context.go(AppRoutes.tasks),
                         ),
@@ -274,6 +302,10 @@ class RemindersScreen extends ConsumerWidget {
       subtitle: 'Review suggested tasks',
       icon: Icons.checklist_rounded,
       children: [
+        PrimaryButton(
+          label: 'Add follow-up',
+          onPressed: () => _editFollowUp(context, ref, id),
+        ),
         OutlineButton(
           label: 'Open MediRoute tracker',
           onPressed: () => context.push(AppRoutes.mediRoute),
@@ -301,7 +333,34 @@ class RemindersScreen extends ConsumerWidget {
                             SectionTitle(r.title),
                             Text(displayDate(r.date)),
                             LocalText(
-                              r.confirmed ? 'Confirmed' : 'Needs your approval',
+                              r.completed
+                                  ? 'Completed'
+                                  : r.confirmed
+                                  ? 'Confirmed'
+                                  : 'Needs your approval',
+                            ),
+                            if (r.localOnly)
+                              const Text('Kept for this session.'),
+                            Wrap(
+                              spacing: 8,
+                              children: [
+                                TextButton(
+                                  onPressed: () =>
+                                      _editFollowUp(context, ref, id, r),
+                                  child: const Text('Edit'),
+                                ),
+                                if (r.confirmed)
+                                  TextButton(
+                                    onPressed: () => ref
+                                        .read(reminderStoreProvider.notifier)
+                                        .toggleCompleted(r.id),
+                                    child: Text(
+                                      r.completed
+                                          ? 'Undo completion'
+                                          : 'Mark done',
+                                    ),
+                                  ),
+                              ],
                             ),
                             if (!r.confirmed)
                               TextButton(
@@ -330,9 +389,6 @@ class RemindersScreen extends ConsumerWidget {
                                   }
                                   try {
                                     await ref
-                                        .read(medicalRepositoryProvider)
-                                        .confirmReminder(r.id);
-                                    ref
                                         .read(reminderStoreProvider.notifier)
                                         .confirm(r.id);
                                   } catch (_) {
@@ -427,16 +483,14 @@ class _DoctorVisitScreenState extends ConsumerState<DoctorVisitScreen> {
                   ),
                 ],
                 const SizedBox(height: 12),
-                SurfaceCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SectionTitle('Questions for your doctor'),
-                      for (final q
-                          in snapshot.data!['questions'] as List? ?? [])
-                        Text('• $q'),
-                    ],
-                  ),
+                VisitSummaryActions(
+                  key: ValueKey(id),
+                  summary: snapshot.data!['summary'] as String? ?? '',
+                  facts: facts,
+                  questions: [
+                    for (final q in snapshot.data!['questions'] as List? ?? [])
+                      q.toString(),
+                  ],
                 ),
               ],
             );

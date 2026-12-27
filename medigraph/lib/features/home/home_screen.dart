@@ -368,8 +368,7 @@ class _HomeReminderState extends ConsumerState<_HomeReminder> {
   Future<void> _confirm(Reminder reminder) async {
     setState(() => _busy = true);
     try {
-      await ref.read(medicalRepositoryProvider).confirmReminder(reminder.id);
-      ref.read(reminderStoreProvider.notifier).confirm(reminder.id);
+      await ref.read(reminderStoreProvider.notifier).confirm(reminder.id);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -386,7 +385,7 @@ class _HomeReminderState extends ConsumerState<_HomeReminder> {
     final reminders =
         ref.watch(reminderStoreProvider).value ?? const <Reminder>[];
     final reminder = reminders
-        .where((r) => r.profileId == widget.profileId)
+        .where((r) => r.profileId == widget.profileId && !r.completed)
         .firstOrNull;
     if (reminder == null) return const SizedBox.shrink();
     final date = displayShortDate(reminder.date);

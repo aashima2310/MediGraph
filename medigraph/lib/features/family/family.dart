@@ -5,13 +5,117 @@ import 'package:go_router/go_router.dart';
 import '../../core/routes.dart';
 import '../../core/language.dart';
 import '../../core/theme.dart';
+import '../../core/formatting.dart';
 import '../../data/providers.dart';
+import '../../data/models.dart';
 import '../../data/claim_checklist.dart';
 import '../../data/workspace.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/language_selector.dart';
 import '../../widgets/screen.dart';
 import '../../widgets/status.dart';
+
+class _ClaimDocuments extends ConsumerWidget {
+  const _ClaimDocuments({required this.profileId});
+  final String profileId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final database = ref.watch(databaseRepositoryProvider);
+    final demoSelected =
+        ref.watch(claimAttachmentsProvider)[profileId] ?? const <String>{};
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SectionTitle('Claim documents'),
+          Text(
+            database == null
+                ? 'Selections are kept for this session.'
+                : 'Documents linked to this claim.',
+          ),
+          if (database == null)
+            ref
+                .watch(claimWorkspaceProvider(profileId))
+                .when(
+                  loading: () => const LoadingState(),
+                  error: (_, _) => RetryButton(
+                    onPressed: () =>
+                        ref.invalidate(claimWorkspaceProvider(profileId)),
+                  ),
+                  data: (claim) => _claimDocumentList(
+                    context,
+                    ref,
+                    claim.attachedDocuments,
+                    demoSelected,
+                  ),
+                )
+          else
+            ref
+                .watch(claimWorkspaceProvider(profileId))
+                .when(
+                  loading: () => const LoadingState(),
+                  error: (_, _) => RetryButton(
+                    onPressed: () =>
+                        ref.invalidate(claimWorkspaceProvider(profileId)),
+                  ),
+                  data: (claim) => _claimDocumentList(
+                    context,
+                    ref,
+                    claim.attachedDocuments,
+                    demoSelected,
+                  ),
+                ),
+        ],
+      ),
+    );
+  }
+
+  Widget _claimDocumentList(
+    BuildContext context,
+    WidgetRef ref,
+    Set<String> attached,
+    Set<String> demoSelected,
+  ) => ref
+      .watch(documentsProvider(profileId))
+      .when(
+        loading: () => const LoadingState(),
+        error: (_, _) => RetryButton(
+          onPressed: () => ref.invalidate(documentsProvider(profileId)),
+        ),
+        data: (documents) {
+          if (documents.isEmpty) return const Text('No documents available.');
+          return Column(
+            children: [
+              for (final doc in documents)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(doc.title),
+                  subtitle: Text(displayDate(doc.date)),
+                  value: ref.watch(databaseRepositoryProvider) == null
+                      ? demoSelected.contains(doc.id)
+                      : attached.contains(doc.id),
+                  onChanged: (_) async {
+                    final database = ref.read(databaseRepositoryProvider);
+                    if (database == null) {
+                      ref
+                          .read(claimAttachmentsProvider.notifier)
+                          .toggle(profileId, doc.id);
+                    } else {
+                      await database.toggleClaimDocument(
+                        profileId,
+                        doc.id,
+                        !attached.contains(doc.id),
+                      );
+                      ref.invalidate(claimWorkspaceProvider(profileId));
+                    }
+                  },
+                ),
+            ],
+          );
+        },
+      );
+}
 
 class FamilyScreen extends ConsumerWidget {
   const FamilyScreen({super.key});
@@ -114,64 +218,114 @@ class _ClaimChecklist extends ConsumerWidget {
   final String profileId;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(claimChecklistsProvider);
+    final database = ref.watch(databaseRepositoryProvider);
     final store = ref.read(claimChecklistsProvider.notifier);
-    final items = store.items(profileId);
     return SurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SectionTitle('Claim checklist'),
-          const LocalText('Editable for this session.'),
-          for (final item in items)
-            Row(
-              children: [
-                Expanded(
-                  child: CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(tr(context, item.label)),
-                    value: item.checked,
-                    onChanged: (_) => store.toggle(profileId, item.id),
-                  ),
+          Text(
+            database == null
+                ? 'Editable for this session.'
+                : 'Saved to your account.',
+          ),
+          ref
+              .watch(claimWorkspaceProvider(profileId))
+              .when(
+                loading: () => const LoadingState(),
+                error: (_, _) => RetryButton(
+                  onPressed: () =>
+                      ref.invalidate(claimWorkspaceProvider(profileId)),
                 ),
-                IconButton(
-                  tooltip: 'Remove item',
-                  onPressed: () => store.remove(profileId, item.id),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ],
-            ),
-          TextButton.icon(
-            onPressed: () async {
-              var label = '';
-              final result = await showDialog<String>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('Add checklist item'),
-                  content: TextField(
-                    autofocus: true,
-                    decoration: const InputDecoration(labelText: 'Item name'),
-                    onChanged: (value) => label = value,
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Cancel'),
-                    ),
-                    TextButton(
-                      onPressed: () => Navigator.pop(context, label),
-                      child: const Text('Add'),
+                data: (claim) => Column(
+                  children: [
+                    for (final item in claim.items)
+                      Row(
+                        children: [
+                          Expanded(
+                            child: CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(tr(context, item.label)),
+                              value: item.checked,
+                              onChanged: (_) async {
+                                if (database == null) {
+                                  store.toggle(profileId, item.id);
+                                } else {
+                                  await database.saveClaimItem(
+                                    profileId,
+                                    item.label,
+                                    id: item.id,
+                                    checked: !item.checked,
+                                  );
+                                  ref.invalidate(
+                                    claimWorkspaceProvider(profileId),
+                                  );
+                                }
+                              },
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Remove item',
+                            onPressed: () async {
+                              if (database == null) {
+                                store.remove(profileId, item.id);
+                              } else {
+                                await database.saveClaimItem(
+                                  profileId,
+                                  '',
+                                  id: item.id,
+                                );
+                                ref.invalidate(
+                                  claimWorkspaceProvider(profileId),
+                                );
+                              }
+                            },
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ],
+                      ),
+                    TextButton.icon(
+                      onPressed: () async {
+                        var label = '';
+                        final result = await showDialog<String>(
+                          context: context,
+                          builder: (context) => AlertDialog(
+                            title: const Text('Add checklist item'),
+                            content: TextField(
+                              autofocus: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Item name',
+                              ),
+                              onChanged: (value) => label = value,
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(context),
+                                child: const Text('Cancel'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.pop(context, label),
+                                child: const Text('Add'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (result != null && context.mounted) {
+                          if (database == null) {
+                            store.add(profileId, result);
+                          } else {
+                            await database.saveClaimItem(profileId, result);
+                            ref.invalidate(claimWorkspaceProvider(profileId));
+                          }
+                        }
+                      },
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Add item'),
                     ),
                   ],
                 ),
-              );
-              if (result != null && context.mounted) {
-                store.add(profileId, result);
-              }
-            },
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Add item'),
-          ),
+              ),
         ],
       ),
     );
@@ -358,6 +512,7 @@ class ProfileDetailsScreen extends ConsumerWidget {
               ),
             ),
         if (insurance) _ClaimChecklist(profileId: id),
+        if (insurance) _ClaimDocuments(profileId: id),
       ],
     );
   }
@@ -429,10 +584,10 @@ class _DetailsEditorState extends State<_DetailsEditor> {
   );
 }
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
   @override
-  Widget build(BuildContext context) => ScreenFrame(
+  Widget build(BuildContext context, WidgetRef ref) => ScreenFrame(
     title: 'Settings',
     subtitle: 'MediGraph preferences',
     icon: Icons.settings_outlined,
@@ -460,6 +615,14 @@ class SettingsScreen extends StatelessWidget {
         subtitle: 'Review suggested tasks',
         onTap: () => context.go(AppRoutes.tasks),
       ),
+      if (ref.watch(supabaseClientProvider) != null)
+        OutlineButton(
+          label: 'Log out',
+          onPressed: () async {
+            await ref.read(supabaseClientProvider)!.auth.signOut();
+            if (context.mounted) context.go(AppRoutes.welcome);
+          },
+        ),
     ],
   );
 }

@@ -156,21 +156,27 @@ class AppInput extends StatelessWidget {
     this.controller,
     this.hint,
     this.onChanged,
+    this.keyboardType,
     this.maxLines = 1,
     this.minLines,
+    this.obscureText = false,
   });
   final String label;
   final String? hint;
   final TextEditingController? controller;
   final ValueChanged<String>? onChanged;
+  final TextInputType? keyboardType;
   final int maxLines;
   final int? minLines;
+  final bool obscureText;
   @override
   Widget build(BuildContext context) => TextField(
     controller: controller,
     onChanged: onChanged,
+    keyboardType: keyboardType,
     maxLines: maxLines,
     minLines: minLines,
+    obscureText: obscureText,
     decoration: InputDecoration(labelText: tr(context, label), hintText: hint),
   );
 }

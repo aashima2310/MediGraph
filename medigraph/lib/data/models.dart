@@ -7,6 +7,43 @@ class VoiceQuestion {
   final Uint8List audio;
 }
 
+class ProfileDetails {
+  const ProfileDetails({
+    this.insuranceProvider = '',
+    this.insuranceId = '',
+    this.emergencyContact = '',
+    this.emergencyPhone = '',
+    this.notes = '',
+  });
+  final String insuranceProvider;
+  final String insuranceId;
+  final String emergencyContact;
+  final String emergencyPhone;
+  final String notes;
+  factory ProfileDetails.fromJson(Map<String, dynamic> json) => ProfileDetails(
+    insuranceProvider: json['insurance_provider'] as String? ?? '',
+    insuranceId: json['insurance_id'] as String? ?? '',
+    emergencyContact: json['emergency_contact'] as String? ?? '',
+    emergencyPhone: json['emergency_phone'] as String? ?? '',
+    notes: json['notes'] as String? ?? '',
+  );
+}
+
+class ClaimItem {
+  const ClaimItem(this.id, this.label, {this.checked = false});
+  final String id;
+  final String label;
+  final bool checked;
+  ClaimItem toggle() => ClaimItem(id, label, checked: !checked);
+}
+
+class ClaimWorkspace {
+  const ClaimWorkspace(this.id, this.items, this.attachedDocuments);
+  final String id;
+  final List<ClaimItem> items;
+  final Set<String> attachedDocuments;
+}
+
 class FamilyProfile {
   const FamilyProfile({
     required this.id,
@@ -46,6 +83,7 @@ class MedicalDocument {
 
 class MedicalFact {
   const MedicalFact({
+    this.id,
     required this.profileId,
     required this.type,
     required this.name,
@@ -59,6 +97,7 @@ class MedicalFact {
     required this.confidence,
     required this.status,
   });
+  final String? id;
   final String profileId;
   final String type;
   final String name;
@@ -87,6 +126,7 @@ class MedicalFact {
     String? refRange,
     DateTime? date,
   }) => MedicalFact(
+    id: id,
     profileId: profileId,
     type: type ?? this.type,
     name: name ?? this.name,
@@ -102,6 +142,7 @@ class MedicalFact {
   );
 
   factory MedicalFact.fromJson(Json json) => MedicalFact(
+    id: json['id'] as String?,
     profileId: json['profile_id'] as String,
     type: json['type'] as String,
     name: json['name'] as String,
@@ -117,6 +158,7 @@ class MedicalFact {
   );
 
   Json toJson() => {
+    'id': ?id,
     'profile_id': profileId,
     'type': type,
     'name': name,

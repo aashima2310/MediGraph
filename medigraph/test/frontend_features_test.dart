@@ -74,7 +74,7 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final claims = container.read(claimChecklistsProvider.notifier);
-    claims.toggle('p1', 0);
+    claims.toggle('p1', '0');
     claims.add('p1', 'Receipt');
     expect(claims.items('p1').first.checked, isTrue);
     expect(claims.items('p2').first.checked, isFalse);

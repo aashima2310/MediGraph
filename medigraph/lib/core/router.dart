@@ -12,13 +12,28 @@ import '../features/ask/ask.dart';
 import '../features/insights/insights.dart';
 import '../features/voice/voice.dart';
 import '../data/models.dart';
+import '../data/providers.dart';
+import 'config.dart';
 import '../features/family/family.dart';
 import '../widgets/status.dart';
 import '../widgets/bottom_nav.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
+  final user = ref.watch(authUserProvider).value;
   final router = GoRouter(
-    initialLocation: AppRoutes.welcome,
+    initialLocation: AppConfig.supabaseEnabled && user != null
+        ? AppRoutes.home
+        : AppRoutes.welcome,
+    redirect: (context, state) {
+      if (!AppConfig.supabaseEnabled) return null;
+      final publicRoute =
+          state.matchedLocation == AppRoutes.welcome ||
+          state.matchedLocation == AppRoutes.signIn ||
+          state.matchedLocation == AppRoutes.enterCode;
+      if (user == null && !publicRoute) return AppRoutes.welcome;
+      if (user != null && publicRoute) return AppRoutes.home;
+      return null;
+    },
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => _NavigationShell(shell: shell),

@@ -12,7 +12,7 @@ class MockMedicalRepository implements MedicalRepository {
   final List<MedicalFact> _addedFacts = [];
   final List<FamilyProfile> _addedProfiles = [];
   final List<MedicalDocument> _addedDocuments = [];
-  final Map<String, MedicalFact> _jobs = {};
+  final Set<String> _jobs = {};
   final Set<String> _deleted = {};
   final Map<String, MedicalFact> _corrections = {};
   int _nextId = 1;
@@ -73,50 +73,37 @@ class MockMedicalRepository implements MedicalRepository {
         .toList();
   }
 
-  // TODO(backend): Replace these demo responses as the contracts are finalized.
-  // TODO(db): Store uploaded documents, extracted facts, and user corrections.
   @override
+  // TODO(backend): Connect document uploads to the extraction service contract.
+  // TODO(db): Mock uploads remain in memory by design.
   Future<Json> upload(
     Uint8List bytes,
     String filename,
     String profileId,
   ) async {
-    final id = 'demo-${_nextId++}';
-    // The demo supplies a fictional result for any selected file. No OCR runs.
-    _jobs[id] = MedicalFact(
-      profileId: profileId,
-      type: 'lab',
-      name: 'Hemoglobin',
-      value: '13.4',
-      unit: 'g/dL',
-      refRange: '12–16',
-      date: DateTime(2026, 11, 12),
-      docId: id,
-      page: 1,
-      box: const [.12, .24, .87, .31],
-      confidence: .65,
-      status: 'needs review',
-    );
+    final id = 'local-${_nextId++}';
+    _jobs.add(id);
     _addedDocuments.add(
-      MedicalDocument(id: id, title: filename, date: DateTime(2026, 11, 12)),
+      MedicalDocument(
+        id: id,
+        title: filename,
+        date: DateTime.now(),
+        status: 'uploaded',
+      ),
     );
     return {'job_id': id};
   }
 
   @override
   Future<Json> job(String jobId) async {
-    final fact = _jobs[jobId];
-    return {
-      'status': fact == null ? 'failed' : 'needs review',
-      'facts': [if (fact != null) fact.toJson()],
-      'items_to_review': [if (fact != null) fact.toJson()],
-    };
+    final exists = _jobs.contains(jobId);
+    return {'status': exists ? 'complete' : 'failed', 'facts': const []};
   }
 
   @override
   Future<Json> confirmFacts(List<MedicalFact> facts) async {
     for (final fact in facts) {
-      if (_jobs.remove(fact.docId) != null) {
+      if (_jobs.remove(fact.docId)) {
         _addedFacts.add(fact.copyWith(status: 'confirmed'));
       } else {
         _corrections['${fact.docId}:${fact.name}'] = fact.copyWith(

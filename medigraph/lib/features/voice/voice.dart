@@ -50,6 +50,7 @@ class VoiceScreen extends StatefulWidget {
 class _VoiceScreenState extends State<VoiceScreen> {
   final _recorder = AudioRecorder();
   final _player = AudioPlayer();
+  final _transcript = TextEditingController();
   StreamSubscription<Uint8List>? _subscription;
   BytesBuilder _pcm = BytesBuilder();
   Uint8List? _wav;
@@ -83,6 +84,7 @@ class _VoiceScreenState extends State<VoiceScreen> {
         setState(() {
           _recording = true;
           _wav = null;
+          _transcript.clear();
         });
       }
     } catch (_) {
@@ -135,6 +137,7 @@ class _VoiceScreenState extends State<VoiceScreen> {
 
   @override
   void dispose() {
+    _transcript.dispose();
     unawaited(_subscription?.cancel());
     unawaited(_recorder.dispose());
     unawaited(_player.dispose());
@@ -180,6 +183,21 @@ class _VoiceScreenState extends State<VoiceScreen> {
       ),
       if (_wav != null && !_recording) ...[
         OutlineButton(label: 'Play recording', onPressed: _play),
+        TextField(
+          controller: _transcript,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            labelText: 'Optional typed transcript',
+            hintText: 'Type your question to review it before sending',
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+        if (_transcript.text.trim().isNotEmpty)
+          OutlineButton(
+            label: 'Review typed question',
+            onPressed: () =>
+                context.push(AppRoutes.askChat, extra: _transcript.text.trim()),
+          ),
         PrimaryButton(
           label: 'Send recording',
           onPressed: () =>
@@ -202,6 +220,41 @@ class AnswerPlayback extends StatefulWidget {
 class _AnswerPlaybackState extends State<AnswerPlayback> {
   final _player = AudioPlayer();
   bool _failed = false;
+  bool _loaded = false;
+  bool _loading = false;
+
+  Future<void> _toggle(PlayerState state) async {
+    try {
+      if (state.playing && state.processingState != ProcessingState.completed) {
+        await _player.pause();
+        return;
+      }
+      if (!_loaded) {
+        setState(() {
+          _loading = true;
+          _failed = false;
+        });
+        await _player.setUrl(widget.url);
+        if (!mounted) return;
+        setState(() {
+          _loaded = true;
+          _loading = false;
+        });
+      }
+      if (_player.processingState == ProcessingState.completed) {
+        await _player.seek(Duration.zero);
+      }
+      await _player.play();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _failed = true;
+          _loading = false;
+        });
+      }
+    }
+  }
+
   @override
   void dispose() {
     unawaited(_player.dispose());
@@ -209,20 +262,46 @@ class _AnswerPlaybackState extends State<AnswerPlayback> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      OutlineButton(
-        label: 'Play answer',
-        onPressed: () async {
-          try {
-            await _player.setUrl(widget.url);
-            await _player.play();
-          } catch (_) {
-            if (mounted) setState(() => _failed = true);
-          }
-        },
-      ),
-      if (_failed) const Text('Audio playback is unavailable.'),
-    ],
+  Widget build(BuildContext context) => StreamBuilder<PlayerState>(
+    stream: _player.playerStateStream,
+    builder: (context, snapshot) {
+      final state = snapshot.data ?? PlayerState(false, ProcessingState.idle);
+      final playing =
+          state.playing && state.processingState != ProcessingState.completed;
+      return Column(
+        children: [
+          OutlineButton(
+            label: _loading
+                ? 'Loading audio…'
+                : playing
+                ? 'Pause answer'
+                : 'Play answer',
+            onPressed: _loading ? null : () => _toggle(state),
+          ),
+          if (_loaded)
+            StreamBuilder<Duration?>(
+              stream: _player.durationStream,
+              builder: (context, duration) => StreamBuilder<Duration>(
+                stream: _player.positionStream,
+                builder: (context, position) {
+                  final total = duration.data?.inMilliseconds ?? 0;
+                  if (total <= 0) return const SizedBox.shrink();
+                  return Slider(
+                    value: (position.data?.inMilliseconds ?? 0)
+                        .clamp(0, total)
+                        .toDouble(),
+                    max: total.toDouble(),
+                    onChanged: (v) =>
+                        _player.seek(Duration(milliseconds: v.round())),
+                    semanticFormatterCallback: (v) =>
+                        '${(v / 1000).round()} seconds',
+                  );
+                },
+              ),
+            ),
+          if (_failed) const Text('Audio playback is unavailable.'),
+        ],
+      );
+    },
   );
 }

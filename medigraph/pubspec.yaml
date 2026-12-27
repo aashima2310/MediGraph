@@ -41,6 +41,9 @@ dependencies:
   record: ^6.2.1
   just_audio: ^0.10.6
   flutter_svg: ^2.3.0
+  supabase_flutter: ^2.18.6
+  pdfrx: ^2.2.24
+  uuid: ^4.7.0
 
 dev_dependencies:
   flutter_test:

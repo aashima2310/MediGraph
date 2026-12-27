@@ -1,0 +1,1 @@
+-- Intentionally empty. New accounts create their own workspace after sign-up.

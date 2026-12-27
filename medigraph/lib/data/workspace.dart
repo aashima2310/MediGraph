@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/config.dart';
+import 'models.dart';
+import 'providers.dart';
 
 final workspaceDataProvider = FutureProvider<Map<String, dynamic>>((ref) async {
   final text = await rootBundle.loadString('assets/mock/workspace.json');
@@ -16,6 +19,8 @@ class Reminder {
     required this.date,
     required this.confirmed,
     this.description = '',
+    this.completed = false,
+    this.localOnly = false,
   });
   final String id;
   final String profileId;
@@ -23,27 +28,48 @@ class Reminder {
   final DateTime date;
   final bool confirmed;
   final String description;
+  final bool completed;
+  final bool localOnly;
   factory Reminder.fromJson(Map<String, dynamic> json) => Reminder(
     id: json['id'] as String,
     profileId: json['profile_id'] as String,
     title: json['title'] as String,
-    date: DateTime.parse(json['date'] as String),
+    date: DateTime.parse((json['date'] ?? json['reminder_date']) as String),
     confirmed: json['confirmed'] as bool,
     description: json['description'] as String? ?? '',
+    completed: json['completed'] as bool? ?? false,
   );
-  Reminder confirm() => Reminder(
+  Reminder copyWith({
+    String? title,
+    DateTime? date,
+    String? description,
+    bool? confirmed,
+    bool? completed,
+    bool? localOnly,
+  }) => Reminder(
     id: id,
     profileId: profileId,
-    title: title,
-    date: date,
-    confirmed: true,
-    description: description,
+    title: title ?? this.title,
+    date: date ?? this.date,
+    confirmed: confirmed ?? this.confirmed,
+    description: description ?? this.description,
+    completed: completed ?? this.completed,
+    localOnly: localOnly ?? this.localOnly,
   );
+  Reminder confirm() => copyWith(confirmed: true);
 }
 
 class ReminderStore extends AsyncNotifier<List<Reminder>> {
+  int _nextId = 0;
   @override
   Future<List<Reminder>> build() async {
+    final database = ref.watch(databaseRepositoryProvider);
+    if (database != null) {
+      return [
+        for (final row in await database.reminders()) Reminder.fromJson(row),
+      ];
+    }
+    if (!AppConfig.useMock) return const [];
     // TODO(backend): Reminder list endpoint is not defined.
     final json = await ref.watch(workspaceDataProvider.future);
     return (json['reminders'] as List)
@@ -51,13 +77,90 @@ class ReminderStore extends AsyncNotifier<List<Reminder>> {
         .toList();
   }
 
-  void confirm(String id) {
+  Future<void> confirm(String id) async {
     final items = state.value;
     if (items == null) return;
-    // TODO(db): Persist reminder approvals.
+    final database = ref.read(databaseRepositoryProvider);
+    if (database != null) await database.confirmReminder(id);
     state = AsyncData([
       for (final r in items)
-        if (r.id == id) r.confirm() else r,
+        if (r.id == id)
+          r.confirm().copyWith(localOnly: database == null)
+        else
+          r,
+    ]);
+  }
+
+  Future<void> saveFollowUp(
+    String profileId,
+    String title,
+    DateTime date,
+    String description, {
+    String? id,
+  }) async {
+    final items = state.value;
+    if (items == null || title.trim().isEmpty) return;
+    final database = ref.read(databaseRepositoryProvider);
+    var savedId = id;
+    if (database != null) {
+      final row = await database.saveReminder({
+        'id': ?id,
+        'profile_id': profileId,
+        'title': title.trim(),
+        'description': description.trim(),
+        'reminder_date': date.toIso8601String().split('T').first,
+        'confirmed': false,
+        'completed': false,
+      }, id: id);
+      savedId = row['id'] as String;
+    }
+    if (!AppConfig.useMock && database == null) return;
+    if (id == null) {
+      state = AsyncData([
+        ...items,
+        Reminder(
+          id: savedId ?? 'local-${_nextId++}',
+          profileId: profileId,
+          title: title.trim(),
+          date: date,
+          confirmed: false,
+          description: description.trim(),
+          localOnly: database == null,
+        ),
+      ]);
+    } else {
+      state = AsyncData([
+        for (final r in items)
+          if (r.id == id && r.profileId == profileId)
+            r.copyWith(
+              title: title.trim(),
+              date: date,
+              description: description.trim(),
+              confirmed: false,
+              completed: false,
+              localOnly: database == null,
+            )
+          else
+            r,
+      ]);
+    }
+  }
+
+  Future<void> toggleCompleted(String id) async {
+    final items = state.value;
+    if (items == null) return;
+    final reminder = items.where((r) => r.id == id).firstOrNull;
+    if (reminder == null || !reminder.confirmed) return;
+    final database = ref.read(databaseRepositoryProvider);
+    if (database != null) {
+      await database.completeReminder(id, !reminder.completed);
+    }
+    state = AsyncData([
+      for (final r in items)
+        if (r.id == id && r.confirmed)
+          r.copyWith(completed: !r.completed, localOnly: database == null)
+        else
+          r,
     ]);
   }
 }
@@ -65,31 +168,18 @@ class ReminderStore extends AsyncNotifier<List<Reminder>> {
 final reminderStoreProvider =
     AsyncNotifierProvider<ReminderStore, List<Reminder>>(ReminderStore.new);
 
-class ProfileDetails {
-  const ProfileDetails({
-    this.insuranceProvider = '',
-    this.insuranceId = '',
-    this.emergencyContact = '',
-    this.emergencyPhone = '',
-    this.notes = '',
-  });
-  final String insuranceProvider;
-  final String insuranceId;
-  final String emergencyContact;
-  final String emergencyPhone;
-  final String notes;
-  factory ProfileDetails.fromJson(Map<String, dynamic> json) => ProfileDetails(
-    insuranceProvider: json['insurance_provider'] as String? ?? '',
-    insuranceId: json['insurance_id'] as String? ?? '',
-    emergencyContact: json['emergency_contact'] as String? ?? '',
-    emergencyPhone: json['emergency_phone'] as String? ?? '',
-    notes: json['notes'] as String? ?? '',
-  );
-}
-
 class DetailsStore extends AsyncNotifier<Map<String, ProfileDetails>> {
   @override
   Future<Map<String, ProfileDetails>> build() async {
+    final database = ref.watch(databaseRepositoryProvider);
+    if (database != null) {
+      final profiles = await database.profiles();
+      return {
+        for (final profile in profiles)
+          profile.id: await database.profileDetails(profile.id),
+      };
+    }
+    if (!AppConfig.useMock) return const {};
     // TODO(backend): Insurance and emergency card endpoints are not defined.
     final json = await ref.watch(workspaceDataProvider.future);
     final details = json['details'] as Map<String, dynamic>;
@@ -99,8 +189,11 @@ class DetailsStore extends AsyncNotifier<Map<String, ProfileDetails>> {
     );
   }
 
-  void save(String id, ProfileDetails details) {
-    // TODO(db): Persist insurance and emergency card details for the profile.
+  Future<void> save(String id, ProfileDetails details) async {
+    final database = ref.read(databaseRepositoryProvider);
+    if (database != null) {
+      await database.saveProfileDetails(id, details);
+    }
     state = AsyncData({...?state.value, id: details});
   }
 }

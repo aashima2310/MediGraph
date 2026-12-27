@@ -1,11 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../data/providers.dart';
 
 class LanguageController extends Notifier<Locale> {
   @override
-  Locale build() => const Locale('en');
-  // TODO(db): Persist the preferred language when settings storage is available.
-  void select(Locale locale) => state = locale;
+  Locale build() {
+    final database = ref.watch(databaseRepositoryProvider);
+    if (database != null) {
+      database.language().then((code) {
+        if (ref.mounted && (code == 'en' || code == 'hi')) state = Locale(code);
+      });
+    }
+    return const Locale('en');
+  }
+
+  void select(Locale locale) {
+    state = locale;
+    ref.read(databaseRepositoryProvider)?.setLanguage(locale.languageCode);
+  }
 }
 
 final languageProvider = NotifierProvider<LanguageController, Locale>(
