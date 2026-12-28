@@ -114,12 +114,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             question: audio == null
                 ? q
                 : (result['transcript'] as String? ?? q),
-            answer: sources.isEmpty
-                ? 'No matching records are available.'
-                : result['answer'] as String? ?? 'No answer available.',
+            answer: (result['answer'] as String?)?.trim().isNotEmpty == true
+                ? result['answer'] as String
+                : 'No matching records are available.',
             sources: sources,
-            refused: false,
-            audioUrl: sources.isEmpty ? null : result['audio_url'] as String?,
+            refused: result['intent'] == 'medical_advice_refusal',
+            audioUrl: result['audio_url'] as String?,
           )),
         );
       }

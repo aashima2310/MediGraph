@@ -3,3 +3,5 @@ medigraph/supabase.runtime.json
 
 *.wav
 .env
+__pycache__/
+*.pyc

@@ -12,8 +12,8 @@ class Fact(BaseModel):
     ref_range: Optional[str] = None
     date: Optional[str] = None
     doc_id: str
-    page: int = 0
-    box: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0, 0.0])
+    page: int = 1
+    box: list[float] = Field(default_factory=list)
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     status: Literal["needs_review", "auto_extracted"]
 
@@ -93,33 +93,38 @@ def validate_facts(
     profile_id: str,
     doc_id: str,
 ) -> list[Fact]:
-    # Safely handle annotations whether it's a list of dicts, SDK objects, or None
-    citation_lookup: dict[str, dict] = {}
-    if isinstance(annotations, list):
-        for ann in annotations:
-            ann_dict = ann if isinstance(ann, dict) else ann.__dict__
-            key = str(ann_dict.get("name") or ann_dict.get("field") or "").strip().lower()
-            if key:
-                citation_lookup[key] = ann_dict
+    result_dict = result if isinstance(result, dict) else {}
 
     # Top-level report date fallback
-    report_date = normalize_date(result.get("report_date"))
+    report_date = normalize_date(result_dict.get("report_date"))
 
     # Match LAB_REPORT_SCHEMA ("lab_results") with fallback to "items"
-    raw_items = result.get("lab_results") or result.get("items") or []
+    raw_items = result_dict.get("lab_results") or result_dict.get("items") or []
     facts: list[Fact] = []
 
-    for item in raw_items:
+    ann_dict = annotations if isinstance(annotations, dict) else {}
+    rows = ann_dict.get("lab_results") or ann_dict.get("items") or []
+
+    for index, item in enumerate(raw_items):
+        if not isinstance(item, dict):
+            continue
+
         name = str(item.get("test_name") or item.get("name") or "").strip()
         if not name:
             continue
 
         fact_type = str(item.get("type", "lab_test")).strip()
-        citation = citation_lookup.get(name.lower(), {})
 
-        page = int(citation.get("page", 0) or 0)
-        box = citation.get("box") or [0.0, 0.0, 0.0, 0.0]
-        confidence = float(citation.get("confidence", 0.0) or 0.0)
+        # Sarvam `annotations` mirrors `result`: each leaf holds confidence + sources.
+        row = rows[index] if index < len(rows) and isinstance(rows[index], dict) else {}
+        leaf = row.get("value") if isinstance(row.get("value"), dict) else {}
+        sources = leaf.get("sources") if isinstance(leaf.get("sources"), list) else []
+        source = sources[0] if sources and isinstance(sources[0], dict) else {}
+
+        page = max(1, int(source.get("page_num") or 1))
+        raw_box = source.get("bbox_norm")
+        box = raw_box if isinstance(raw_box, list) else []
+        confidence = float(leaf.get("confidence") or 0.0)
 
         norm_date = normalize_date(item.get("date")) or report_date
         norm_unit = normalize_unit(item.get("unit"))

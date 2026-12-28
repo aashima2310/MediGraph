@@ -1,4 +1,5 @@
 import io
+import mimetypes
 import os
 import time
 import urllib.request
@@ -14,7 +15,7 @@ TERMINAL = {"completed", "partially_completed", "failed", "cancelled", "rejected
 def classify_document(file_path: str):
     with open(file_path, "rb") as f:
         job = client.doc_ai.classify(
-            file=[(os.path.basename(file_path), f, "application/pdf")],
+            file=[(os.path.basename(file_path), f, mimetypes.guess_type(file_path)[0] or "application/pdf")],
             request={
                 "config": {
                     "categories": [
@@ -42,7 +43,7 @@ def classify_document(file_path: str):
 def parse_document(file_path: str, language: str = "en-IN") -> str:
     with open(file_path, "rb") as f:
         job = client.doc_ai.parse(
-            file=[(os.path.basename(file_path), f, "application/pdf")],
+            file=[(os.path.basename(file_path), f, mimetypes.guess_type(file_path)[0] or "application/pdf")],
             language=language,
             output_format="md",
         )
@@ -93,7 +94,7 @@ LAB_REPORT_SCHEMA = {
 def extract_facts(file_path: str, schema: dict = LAB_REPORT_SCHEMA, language: str = "en-IN"):
     with open(file_path, "rb") as f:
         job = client.doc_ai.extract(
-            file=[(os.path.basename(file_path), f, "application/pdf")],
+            file=[(os.path.basename(file_path), f, mimetypes.guess_type(file_path)[0] or "application/pdf")],
             schema=json.dumps(schema),  # must be a JSON string, not a dict
             language=language,
             output_format="json",
