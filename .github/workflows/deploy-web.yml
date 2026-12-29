@@ -1,0 +1,48 @@
+name: Auto Deploy Flutter Web to Netlify
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'medigraph/**'
+      - '.github/workflows/deploy-web.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: medigraph
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Flutter Web
+        env:
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          EXTRA_ARGS=""
+          if [ -n "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            EXTRA_ARGS="--dart-define=SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY"
+          fi
+          flutter build web \
+            --dart-define=API_BASE_URL=https://medigraph-l713.onrender.com \
+            --dart-define=SUPABASE_URL=https://uaippbpvukclpyoycopl.supabase.co \
+            $EXTRA_ARGS
+
+      - name: Deploy to Netlify
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: npx --yes netlify-cli deploy --prod --dir=build/web
