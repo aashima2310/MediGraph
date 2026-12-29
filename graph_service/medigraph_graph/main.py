@@ -37,23 +37,14 @@ def _check_sync_token(request: Request) -> None:
 
 def _configure_cors(app: FastAPI) -> None:
     cors_env = os.environ.get("CORS_ORIGINS", "").strip()
-    if cors_env:
-        origins = [o.strip() for o in cors_env.split(",") if o.strip()]
-        app.add_middleware(
-            CORSMiddleware,
-            allow_origins=origins,
-            allow_credentials="*" not in origins,
-            allow_methods=["*"],
-            allow_headers=["*"],
-        )
-    else:
-        app.add_middleware(
-            CORSMiddleware,
-            allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
-            allow_credentials=True,
-            allow_methods=["*"],
-            allow_headers=["*"],
-        )
+    origins = [o.strip() for o in cors_env.split(",") if o.strip()] if cors_env else ["*"]
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 
 def create_app(

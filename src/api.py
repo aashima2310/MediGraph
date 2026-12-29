@@ -44,23 +44,16 @@ from src.validator import validate_facts
 app = FastAPI(title="MediGraph ML API", version="2.0.0")
 
 _cors_env = os.environ.get("CORS_ORIGINS", "").strip()
-if _cors_env:
-    _allowed_origins = [o.strip() for o in _cors_env.split(",") if o.strip()]
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=_allowed_origins,
-        allow_credentials="*" not in _allowed_origins,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
-else:
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+_allowed_origins = (
+    [o.strip() for o in _cors_env.split(",") if o.strip()] if _cors_env else ["*"]
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_allowed_origins,
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 AUDIO_DIR = os.path.join(tempfile.gettempdir(), "medigraph_audio")
 os.makedirs(AUDIO_DIR, exist_ok=True)
@@ -235,7 +228,7 @@ async def upload_document(
 # 2. Job Status Lookup
 @app.get("/jobs/{job_id}")
 def get_job(job_id: str):
-    return JOBS.get(job_id, {"job_id": job_id, "status": "not_found"})
+    return JOBS.get(job_id, {"job_id": job_id, "status": "failed"})
 
 
 # 3. Timeline (ordered newest -> oldest, accepts both from/to and from_date/to_date)
