@@ -21,11 +21,12 @@
   <circle cx="830" cy="-30" r="70" fill="#ff6b8a" opacity=".35"/>
 
   <g font-family="Inter,Segoe UI,Arial,sans-serif" fill="#fff">
-    <text x="76" y="100" font-size="19" font-weight="700" letter-spacing="3" opacity=".9">FAMILY HEALTH, POWERED BY SARVAM AI</text>
-    <text x="72" y="188" font-size="76" font-weight="750" letter-spacing="-2">MediGraph</text>
-    <text x="78" y="236" font-size="25" opacity=".9">Organize records. Ask questions. See the source.</text>
-    <rect x="78" y="277" width="272" height="46" rx="23" fill="#fff" opacity=".17"/>
-    <text x="99" y="307" font-size="17" font-weight="650">Flutter · Supabase · Sarvam AI</text>
+    <text x="76" y="92" font-size="18" font-weight="700" letter-spacing="3" opacity=".9">FAMILY HEALTH, POWERED BY SARVAM AI</text>
+    <text x="72" y="178" font-size="76" font-weight="750" letter-spacing="-2">MediGraph</text>
+    <text x="78" y="222" font-size="24" opacity=".96">One place for your family's health story.</text>
+    <text x="78" y="255" font-size="19" opacity=".78">Upload · Ask · Review · See the source</text>
+    <rect x="78" y="286" width="286" height="45" rx="22" fill="#fff" opacity=".17"/>
+    <text x="98" y="315" font-size="16" font-weight="650">Flutter  ·  Supabase  ·  Sarvam AI</text>
   </g>
 
   <g filter="url(#shadow)">

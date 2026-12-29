@@ -13,6 +13,12 @@
 
 </div>
 
+<div align="center">
+
+[✨ Features](#-features) · [🔄 How it works](#-how-it-works) · [🚀 Run locally](#-run-locally) · [🔐 Privacy](#-privacy-and-safe-use)
+
+</div>
+
 > **MediGraph is a medical-record organization and information tool. It does not diagnose, prescribe, or replace advice from a qualified clinician.**
 
 <div align="center">
@@ -109,6 +115,12 @@ The app’s language selector currently offers **English and Hindi**. The backen
 - Get contextual feature hints through the app’s help cards and hover/tap guidance.
 
 ## 🔄 How it works
+
+<div align="center">
+
+<img src="docs/medigraph-workflow.svg" alt="MediGraph workflow: add a report, Sarvam AI reads it, you review, records are saved securely, and answers cite sources" width="100%" />
+
+</div>
 
 ```mermaid
 flowchart LR
