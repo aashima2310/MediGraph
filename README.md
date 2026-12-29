@@ -28,6 +28,10 @@ Medical reports can be scattered across folders, email, and family members’ ph
     <td width="50%"><h3>👨‍👩‍👧 Organize family records</h3>Keep profiles and their medical records together in one workspace.</td>
     <td width="50%"><h3>🎙️ Ask about saved records</h3>Type a question or record one, then get record-grounded answers with report and page citations when matches are available.</td>
   </tr>
+  <tr>
+    <td width="50%"><h3>🧭 Find nearby care</h3>Ask for a doctor, pharmacy, lab, or hospital and open live Google Maps search results.</td>
+    <td width="50%"><h3>📅 Turn a request into a reminder</h3>Ask to book an appointment by chat or voice, review the drafted details, and confirm the reminder.</td>
+  </tr>
 </table>
 
 ## 💜 Features
@@ -55,6 +59,14 @@ Medical reports can be scattered across folders, email, and family members’ ph
 - Review suggested follow-up reminders before confirming them.
 - Prepare records and questions for a doctor visit.
 - Organize supporting paperwork with a claims checklist.
+- Save optional health details such as age, gender, height, weight, blood group, allergies, and conditions to a profile.
+- View a calculated BMI when height and weight are available. BMI is informational and is not a diagnosis.
+
+### 🧭 Care navigation and appointment reminders
+
+- Ask for nearby care in chat, such as a pharmacy, diagnostic lab, hospital, or specialist.
+- Open live Google Maps search links; MediGraph does not claim to verify clinic availability or book with a provider.
+- Request an appointment reminder in chat or by voice. Review the drafted provider/date/time details and confirm before saving.
 
 ### 👓 Readability options for older adults
 
@@ -71,6 +83,12 @@ Settings include controls to make the interface easier to read:
 
 The app’s language selector currently offers **English and Hindi**. The backend has language mappings for English, Hindi, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, and Punjabi for voice/answer processing. This does **not** mean every language can currently be selected in the app. Recognition and translation can vary with the recording and content.
 
+### 🌙 Make the interface yours
+
+- Switch between light and dark themes.
+- Combine dark mode with larger text, bold text, high contrast, or Senior-Friendly Mode.
+- Get contextual feature hints through the app’s help cards and hover/tap guidance.
+
 ## 🔄 How it works
 
 ```mermaid
@@ -83,13 +101,15 @@ flowchart LR
     A -. optional graph sync .-> N[Neo4j]
     AI --> R[Review extracted values]
     R --> F
+    F --> M[Google Maps search links]
 ```
 
 1. Upload a document from the app to the configured FastAPI service.
 2. FastAPI sends it to Sarvam AI for supported classification and extraction.
 3. The app presents extracted values so you can review and correct them.
 4. Confirmed results can be saved, browsed in the timeline, compared, and cited in answers.
-5. An optional Neo4j service can organize profile, document, result, and test relationships.
+5. The assistant can return live Google Maps search links for nearby care, or draft an appointment reminder for user review and confirmation.
+6. An optional Neo4j service can organize profile, document, result, and test relationships.
 
 > **Important:** `API_BASE_URL` must be configured for extraction. Without it, a signed-in app can upload a document directly to Supabase storage, but that storage-only path does not run OCR or create extracted test results.
 
@@ -97,7 +117,7 @@ flowchart LR
 
 | Part | Technology | Role |
 | --- | --- | --- |
-| App | Flutter / Dart | Mobile, web, and desktop interface |
+| App | Flutter / Dart | Mobile, web, and desktop interface, including dark mode and accessibility controls |
 | Identity and records | Supabase | Auth, Postgres, Row Level Security, private file storage |
 | API | FastAPI / Python | Upload, extraction, Q&A, and record workflows |
 | AI services | Sarvam AI | Document extraction and supported speech/language features |
@@ -224,6 +244,8 @@ A deployed app needs a Flutter build, reachable FastAPI backend, configured Supa
 
 - Live extraction and AI voice features require a running FastAPI service and valid Sarvam configuration.
 - The app language selector currently offers English and Hindi; other backend language mappings are not all selectable in the UI.
+- Nearby care opens Google Maps search results; it does not confirm provider availability or complete an external clinic booking.
+- Appointment reminders are drafted for review and require confirmation in the app.
 - AI-extracted information needs human review and is not a clinical interpretation.
 - The Neo4j graph service is optional.
 
