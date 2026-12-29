@@ -34,6 +34,16 @@ class ApiMedicalRepository implements MedicalRepository {
   final Dio _dio;
   final MedicalRepository _local;
 
+  Future<List<Json>> chatHistory(String profileId) async {
+    final data = _object(
+      await _dio.get('/chat/${Uri.encodeComponent(profileId)}'),
+    );
+    return [
+      for (final item in data['messages'] as List? ?? [])
+        Map<String, dynamic>.from(item as Map),
+    ];
+  }
+
   // TODO(backend): Confirm response envelopes and fields with the FastAPI contract.
   Json _object(Response<dynamic> response) =>
       Map<String, dynamic>.from(response.data as Map);

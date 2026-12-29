@@ -18,6 +18,7 @@ import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../data/record_insights.dart';
 import '../../data/upload_previews.dart';
+import '../../data/workspace.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/original_image_preview.dart';
 import '../../widgets/original_pdf_preview.dart';
@@ -163,6 +164,10 @@ class _ReadingScreenState extends ConsumerState<ReadingScreen> {
         if (mounted) {
           final facts = MedicalFact.listFromJson(job['facts'] as List? ?? []);
           ref.read(uploadPreviewsProvider.notifier).link(widget.jobId, facts);
+          // The server may have added documents and suggested reminders.
+          ref.invalidate(reminderStoreProvider);
+          ref.invalidate(documentsProvider);
+          ref.invalidate(timelineProvider);
         }
         return job;
       }
@@ -341,7 +346,7 @@ class _ReviewFactsState extends ConsumerState<_ReviewFacts> {
             children: [
               SectionTitle('Document stored'),
               Text(
-                'The original file is saved to your private MediGraph storage. Automatic value extraction is not connected yet.',
+                'The original file is saved to your private MediGraph storage. No values were extracted from it.',
               ),
             ],
           ),

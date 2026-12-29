@@ -118,7 +118,9 @@ def generate_visit_prep(facts: list[dict], conflicts: list[dict]) -> str:
         "You DO NOT diagnose diseases or prescribe/change medications. "
         "Using ONLY the records and flagged conflicts below, write two short sections:\n"
         "1. Concise History Summary (key lab values, trends, and medicines, citing [doc_id, page] for every fact).\n"
-        "2. Questions to Ask the Doctor (3 to 5 practical questions based on trends or flagged conflicts).\n\n"
+        "2. Questions to Ask the Doctor (3 to 5 practical questions based on trends or flagged conflicts).\n"
+        "Plain text only, no markdown tables. Start the second section with a line that says exactly QUESTIONS: "
+        "and put one question per line.\n\n"
         f"PATIENT DATA:\n{payload}"
     )
 

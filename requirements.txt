@@ -1,4 +1,5 @@
 sarvamai
+supabase
 python-dotenv
 pydantic
 fastapi

@@ -1,3 +1,4 @@
+import asyncio
 import os
 import tempfile
 import uuid
@@ -12,13 +13,25 @@ from pydantic import BaseModel
 from src.db import (
     confirm_facts_in_db,
     confirm_reminder_in_db,
+    get_chat,
+    get_documents,
     get_facts,
     get_reminders,
+    get_supabase,
+    reminder_profile_id,
+    save_chat,
     save_document_and_facts,
+    save_document_text,
+    save_reminders,
+    user_id_from_token,
+    user_owns_profile,
 )
-from src.doc_ai import classify_document, extract_facts
+from src.doc_ai import classify_document, extract_facts, parse_document
+from src.naming import label_documents, readable
 from src.insights import compare_test, detect_conflicts, generate_visit_prep
 from src.qa_voice import run_qa_pipeline
+from src.reminders import build_reminders
+from src.schemas import SCHEMAS
 from src.validator import validate_facts
 
 app = FastAPI(title="MediGraph ML API", version="2.0.0")
@@ -35,7 +48,6 @@ AUDIO_DIR = os.path.join(tempfile.gettempdir(), "medigraph_audio")
 os.makedirs(AUDIO_DIR, exist_ok=True)
 
 JOBS: dict[str, dict[str, Any]] = {}
-CHAT_HISTORY: dict[str, list[dict[str, str]]] = {}
 
 LANG_MAP = {
     "en": "en-IN",
@@ -85,6 +97,18 @@ def _prune_old_audio(max_files: int = 40) -> None:
         pass
 
 
+def require_profile(request: Request, profile_id: str) -> None:
+    """Only the signed-in owner may read or write a profile."""
+    if get_supabase() is None:
+        return  # local demo without a database
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    user_id = user_id_from_token(token) if scheme.lower() == "bearer" and token else None
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Sign in required")
+    if not user_owns_profile(user_id, profile_id):
+        raise HTTPException(status_code=403, detail="Not your profile")
+
+
 @app.get("/health")
 def health_check():
     return {"status": "ok", "service": "MediGraph ML Backend"}
@@ -105,9 +129,11 @@ def get_audio(audio_id: str):
 # 1. Pipeline 1: Upload, Extract & Persist to Supabase
 @app.post("/documents/upload")
 async def upload_document(
+    request: Request,
     file: UploadFile = File(...),
     profile_id: str = Form(...),
 ):
+    await run_in_threadpool(require_profile, request, profile_id)
     job_id = str(uuid.uuid4())
     filename = file.filename or "report.pdf"
     suffix = os.path.splitext(filename)[1] or ".pdf"
@@ -118,8 +144,23 @@ async def upload_document(
         tmp_path = tmp.name
 
     try:
-        doc_type = await run_in_threadpool(classify_document, tmp_path)
-        result, annotations = await run_in_threadpool(extract_facts, tmp_path)
+        try:
+            doc_type = await run_in_threadpool(classify_document, tmp_path)
+        except Exception as exc:
+            print(f"[api] classify failed: {exc}")
+            doc_type = None
+        if doc_type not in SCHEMAS:
+            doc_type = "lab_report"
+
+        # Extraction is required; the full-text parse is a bonus and may fail.
+        extraction, parsed = await asyncio.gather(
+            run_in_threadpool(extract_facts, tmp_path, doc_type),
+            run_in_threadpool(parse_document, tmp_path),
+            return_exceptions=True,
+        )
+        if isinstance(extraction, BaseException):
+            raise extraction
+        result, annotations = extraction
         extracted = [
             to_app(f.model_dump())
             for f in validate_facts(result, annotations, profile_id=profile_id, doc_id=job_id)
@@ -133,6 +174,14 @@ async def upload_document(
             doc_type=doc_type,
             facts=extracted,
         )
+        if isinstance(parsed, BaseException):
+            print(f"[api] parse failed: {parsed}")
+        else:
+            await run_in_threadpool(save_document_text, profile_id, doc_id, parsed)
+        try:
+            await run_in_threadpool(save_reminders, profile_id, build_reminders(result))
+        except Exception as exc:
+            print(f"[api] reminders not saved: {exc}")
 
         JOBS[job_id] = {
             "job_id": job_id,
@@ -156,12 +205,14 @@ def get_job(job_id: str):
 # 3. Timeline (ordered newest -> oldest, accepts both from/to and from_date/to_date)
 @app.get("/timeline/{profile_id}")
 def get_timeline(
+    request: Request,
     profile_id: str,
     from_param: str | None = Query(default=None, alias="from"),
     to_param: str | None = Query(default=None, alias="to"),
     from_date: str | None = None,
     to_date: str | None = None,
 ):
+    require_profile(request, profile_id)
     start = from_param or from_date
     end = to_param or to_date
     facts = get_facts(profile_id)
@@ -179,16 +230,22 @@ def get_timeline(
 
 # 4. Confirm Reviewed Facts
 @app.post("/facts/confirm")
-def confirm_facts(req: ConfirmFactsRequest):
+def confirm_facts(req: ConfirmFactsRequest, request: Request):
+    for profile_id in {str(f.get("profile_id")) for f in req.facts}:
+        require_profile(request, profile_id)
     count = confirm_facts_in_db(req.facts)
     return {"status": "confirmed", "count": count}
 
 
 # 5. Pipeline 3: Report Comparison
 @app.get("/compare/{profile_id}/{test}")
-def compare_profile_test(profile_id: str, test: str):
+def compare_profile_test(profile_id: str, test: str, request: Request):
+    require_profile(request, profile_id)
     facts = get_facts(profile_id)
-    return compare_test(facts, test)
+    wanted = test.strip().lower()
+    values = [f for f in facts if f.get("name", "").strip().lower() == wanted]
+    # The app reads "values" (full facts).
+    return {**compare_test(facts, test), "values": values}
 
 
 # 6. Pipeline 2: Voice + Text Q&A with Memory, Reminders & Bulbul Audio
@@ -214,10 +271,15 @@ async def ask_question(request: Request):
         language = str(body.get("language", "en"))
         profile_id = str(body.get("profile_id", "default"))
 
+    await run_in_threadpool(require_profile, request, profile_id)
     target_lang = LANG_MAP.get(language, language if "-" in language else "en-IN")
     facts = await run_in_threadpool(get_facts, profile_id)
     reminders = await run_in_threadpool(get_reminders, profile_id)
-    history = list(CHAT_HISTORY.get(profile_id, []))
+    documents = await run_in_threadpool(get_documents, profile_id)
+    history = []
+    for turn in await run_in_threadpool(get_chat, profile_id, 4):
+        history.append({"role": "user", "content": turn["question"]})
+        history.append({"role": "assistant", "content": turn["answer"]})
 
     audio_id = f"{uuid.uuid4().hex}.wav"
     out_audio_path = os.path.join(AUDIO_DIR, audio_id)
@@ -232,16 +294,20 @@ async def ask_question(request: Request):
             output_audio=out_audio_path,
             reminders=reminders,
             chat_history=history,
+            documents=documents,
+            profile_id=profile_id,
         )
 
         transcript = res.get("query") or user_text or ""
         answer_text = res.get("answer_translated") or res.get("answer_en") or ""
 
         if transcript and answer_text:
-            updated = CHAT_HISTORY.setdefault(profile_id, [])
-            updated.append({"role": "user", "content": transcript})
-            updated.append({"role": "assistant", "content": res.get("answer_en") or answer_text})
-            CHAT_HISTORY[profile_id] = updated[-8:]
+            await run_in_threadpool(save_chat, profile_id, {
+                "question": transcript,
+                "answer": answer_text,
+                "intent": res.get("intent"),
+                "sources": res.get("sources") or [],
+            })
 
         audio_url = None
         if res.get("audio_path") and os.path.exists(res["audio_path"]):
@@ -261,21 +327,44 @@ async def ask_question(request: Request):
             os.remove(audio_path)
 
 
+# Saved chat for the Ask screen
+@app.get("/chat/{profile_id}")
+def chat_history(profile_id: str, request: Request):
+    require_profile(request, profile_id)
+    return {"messages": get_chat(profile_id)}
+
+
 # 7. Confirm Reminder
 @app.post("/reminders/confirm")
-def confirm_reminder(req: ConfirmReminderRequest):
+def confirm_reminder(req: ConfirmReminderRequest, request: Request):
+    require_profile(request, reminder_profile_id(req.task_id) or "")
     confirm_reminder_in_db(req.task_id)
     return {"task_id": req.task_id, "status": "confirmed"}
 
 
 # 8. Pipeline 3: Doctor Visit Prep
 @app.post("/visit-prep/{profile_id}")
-def visit_prep(profile_id: str):
+def visit_prep(profile_id: str, request: Request):
+    require_profile(request, profile_id)
     facts = get_facts(profile_id)
     conflicts = detect_conflicts(facts)
-    summary = generate_visit_prep(facts, conflicts)
+    if not facts:
+        summary, questions = "No records available for this profile yet.", []
+    else:
+        labels = label_documents(get_documents(profile_id))
+        tag = lambda doc_id: labels.get(doc_id, {}).get("tag", doc_id)
+        text = generate_visit_prep(
+            [{**f, "doc_id": tag(f["doc_id"])} for f in facts],
+            [{**c, "involved_docs": [tag(d) for d in c["involved_docs"]]} for c in conflicts],
+        )
+        text = readable(text, labels)
+        summary, _, tail = text.partition("QUESTIONS:")
+        summary = summary.strip(" \n*#")
+        questions = [q.strip(" -*\u20220123456789.)") for q in tail.splitlines() if q.strip(" -*#")]
     return {
         "profile_id": profile_id,
         "conflicts": conflicts,
-        "visit_prep": summary,
+        "summary": summary,
+        "questions": questions,
+        "facts": facts,
     }

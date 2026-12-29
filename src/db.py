@@ -16,6 +16,7 @@ STORAGE_BUCKET = "medigraph-documents"
 _client: Client | None = None
 _MEMORY_FACTS: dict[str, list[dict]] = {}
 _MEMORY_REMINDERS: dict[str, list[dict]] = {}
+_MEMORY_TEXTS: dict[str, list[dict]] = {}
 
 
 def get_supabase() -> Client | None:
@@ -80,7 +81,7 @@ def db_fact_to_app(row: dict) -> dict:
     return {
         "id": str(row.get("id", "")),
         "profile_id": str(row.get("profile_id", "")),
-        "type": str(row.get("fact_type") or "lab_test"),
+        "type": str(row.get("fact_type") or "lab").replace("lab_test", "lab"),
         "name": str(row.get("name") or ""),
         "value": "" if row.get("value") is None else str(row.get("value")),
         "unit": str(row.get("unit") or ""),
@@ -298,14 +299,10 @@ def confirm_facts_in_db(facts: list[dict]) -> int:
             "status": "confirmed",
         }
 
-        existing = (
-            tbl.select("id")
-            .eq("profile_id", pid)
-            .eq("document_id", doc_id)
-            .eq("name", name)
-            .limit(1)
-            .execute()
-        )
+        # Match by row id first, so correcting a name does not create a duplicate.
+        query = tbl.select("id").eq("profile_id", pid).eq("document_id", doc_id)
+        query = query.eq("id", fact["id"]) if is_uuid(fact.get("id")) else query.eq("name", name)
+        existing = query.limit(1).execute()
         if existing.data:
             tbl.update(payload).eq("id", existing.data[0]["id"]).execute()
         else:
@@ -333,3 +330,103 @@ def confirm_reminder_in_db(task_id: str) -> bool:
         return False
     res = tbl.update({"confirmed": True}).eq("id", task_id).execute()
     return bool(res.data)
+
+def user_id_from_token(token: str) -> str | None:
+    try:
+        return str(get_supabase().auth.get_user(token).user.id)
+    except Exception as exc:
+        print(f"[db] token rejected: {exc}")
+        return None
+
+
+def user_owns_profile(user_id: str, profile_id: str) -> bool:
+    workspace_id = _get_workspace_id(profile_id)
+    if not workspace_id:
+        return False
+    res = (
+        _table("workspaces").select("id")
+        .eq("id", workspace_id).eq("owner_id", user_id).limit(1).execute()
+    )
+    return bool(res.data)
+
+
+def reminder_profile_id(task_id: str) -> str | None:
+    tbl = _table("reminders")
+    if tbl is None or not is_uuid(task_id):
+        return None
+    res = tbl.select("profile_id").eq("id", task_id).limit(1).execute()
+    return str(res.data[0]["profile_id"]) if res.data else None
+
+
+def save_reminders(profile_id: str, reminders: list[dict]) -> None:
+    if not reminders:
+        return
+    tbl = _table("reminders")
+    if tbl is None or not is_uuid(profile_id):
+        _MEMORY_REMINDERS.setdefault(profile_id, []).extend(reminders)
+        return
+    known = {(r.get("title"), str(r.get("reminder_date"))) for r in get_reminders(profile_id)}
+    rows = [
+        {**r, "profile_id": profile_id, "confirmed": False, "completed": False}
+        for r in reminders
+        if (r["title"], r["reminder_date"]) not in known
+    ]
+    if rows:
+        _table("reminders").insert(rows).execute()
+
+
+def save_document_text(profile_id: str, doc_id: str, text: str) -> None:
+    if not text:
+        return
+    tbl = _table("documents")
+    if tbl is None or not is_uuid(profile_id):
+        _MEMORY_TEXTS.setdefault(profile_id, []).insert(
+            0, {"doc_id": doc_id, "title": "Document", "date": "1900-01-01", "text": text}
+        )
+        return
+    try:
+        tbl.update({"parsed_text": text[:60000]}).eq("id", doc_id).eq("profile_id", profile_id).execute()
+    except Exception as exc:  # e.g. the parsed_text migration has not been run
+        print(f"[db] parsed text not saved: {exc}")
+
+
+def get_documents(profile_id: str) -> list[dict]:
+    """All documents of a profile in upload order."""
+    tbl = _table("documents")
+    if tbl is None or not is_uuid(profile_id):
+        return list(reversed(_MEMORY_TEXTS.get(profile_id, [])))
+    res = tbl.select("*").eq("profile_id", profile_id).order("created_at").execute()
+    return [
+        {"doc_id": str(r["id"]), "title": r.get("title") or r.get("filename"),
+         "date": str(r.get("document_date")), "text": r.get("parsed_text") or ""}
+        for r in (res.data or [])
+    ]
+
+
+_MEMORY_CHAT: dict[str, list[dict]] = {}
+
+
+def get_chat(profile_id: str, limit: int = 30) -> list[dict]:
+    """Recent turns, oldest first."""
+    tbl = _table("chat_messages")
+    if tbl is not None and is_uuid(profile_id):
+        try:
+            res = (
+                tbl.select("*").eq("profile_id", profile_id)
+                .order("created_at", desc=True).limit(limit).execute()
+            )
+            return list(reversed(res.data or []))
+        except Exception as exc:  # e.g. the chat migration has not been run
+            print(f"[db] chat history not read: {exc}")
+    return _MEMORY_CHAT.get(profile_id, [])[-limit:]
+
+
+def save_chat(profile_id: str, turn: dict) -> None:
+    tbl = _table("chat_messages")
+    if tbl is not None and is_uuid(profile_id):
+        try:
+            tbl.insert({**turn, "profile_id": profile_id}).execute()
+            return
+        except Exception as exc:
+            print(f"[db] chat not saved: {exc}")
+    _MEMORY_CHAT.setdefault(profile_id, []).append(turn)

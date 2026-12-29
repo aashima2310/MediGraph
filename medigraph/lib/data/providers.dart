@@ -43,11 +43,31 @@ final databaseRepositoryProvider = Provider<DatabaseMedicalRepository?>((ref) {
   );
 });
 
+/// Sends the signed-in user's token so the API can check profile ownership.
+Dio _apiClient() {
+  final dio = Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl));
+  if (AppConfig.supabaseEnabled) {
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          final token =
+              Supabase.instance.client.auth.currentSession?.accessToken;
+          if (token != null) {
+            options.headers['Authorization'] = 'Bearer $token';
+          }
+          handler.next(options);
+        },
+      ),
+    );
+  }
+  return dio;
+}
+
 final medicalRepositoryProvider = Provider<MedicalRepository>((ref) {
   final database = ref.watch(databaseRepositoryProvider);
   if (database != null && AppConfig.apiBaseUrl.isNotEmpty) {
     return ApiMedicalRepository(
-      Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl)),
+      _apiClient(),
       local: database,
     );
   }
@@ -57,7 +77,7 @@ final medicalRepositoryProvider = Provider<MedicalRepository>((ref) {
     throw StateError('Set API_BASE_URL when USE_MOCK is false.');
   }
   return ApiMedicalRepository(
-    Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl)),
+    _apiClient(),
     local: MockMedicalRepository(),
   );
 });

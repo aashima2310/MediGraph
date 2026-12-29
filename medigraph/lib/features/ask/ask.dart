@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/routes.dart';
 import '../../core/theme.dart';
 import '../../core/language.dart';
+import '../../data/medical_repository.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../widgets/controls.dart';
@@ -62,10 +63,43 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.voiceQuestion != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _send(audio: widget.voiceQuestion!.audio);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _loadHistory();
+      if (mounted && widget.voiceQuestion != null) {
+        await _send(audio: widget.voiceQuestion!.audio);
+      }
+    });
+  }
+
+  Future<void> _loadHistory() async {
+    if (!mounted) return;
+    final repository = ref.read(medicalRepositoryProvider);
+    if (repository is! ApiMedicalRepository) return;
+    final profileId = ref.read(selectedProfileProvider);
+    setState(() => _busy = true);
+    try {
+      final turns = await repository.chatHistory(profileId);
+      if (!mounted || profileId != ref.read(selectedProfileProvider)) return;
+      setState(() {
+        _messages
+          ..clear()
+          ..addAll([
+            for (final t in turns)
+              (
+                question: t['question'] as String,
+                answer: t['answer'] as String,
+                sources: MedicalFact.listFromJson(
+                  t['sources'] as List? ?? [],
+                ),
+                refused: t['intent'] == 'medical_advice_refusal',
+                audioUrl: null,
+              ),
+          ]);
       });
+    } catch (_) {
+      // Chat still works if earlier messages cannot be loaded.
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -149,7 +183,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => ScreenFrame(
+  Widget build(BuildContext context) {
+    ref.listen(selectedProfileProvider, (_, _) {
+      setState(_messages.clear);
+      _loadHistory();
+    });
+    return _screen(context);
+  }
+
+  Widget _screen(BuildContext context) => ScreenFrame(
     title: widget.embedded ? 'Ask MediGraph' : 'Ask chat',
     subtitle: 'Answers from your records, with source pages',
     art: HeaderArt.voiceWaveform,

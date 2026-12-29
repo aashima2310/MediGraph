@@ -87,6 +87,29 @@ def normalize_value(raw_value: Optional[str | float | int]) -> Optional[float | 
         return cleaned
 
 
+def _section(result: Any, annotations: Any, key: str):
+    """Yield (item, annotation) pairs for one array in the extraction result."""
+    items = result.get(key) if isinstance(result, dict) else None
+    notes = annotations.get(key) if isinstance(annotations, dict) else None
+    for index, item in enumerate(items or []):
+        if not isinstance(item, dict):
+            continue
+        note = notes[index] if isinstance(notes, list) and index < len(notes) else {}
+        yield item, note if isinstance(note, dict) else {}
+
+
+def _evidence(note: dict, field: str) -> tuple[int, list, float]:
+    leaf = note.get(field) if isinstance(note.get(field), dict) else {}
+    sources = leaf.get("sources") if isinstance(leaf.get("sources"), list) else []
+    source = sources[0] if sources and isinstance(sources[0], dict) else {}
+    box = source.get("bbox_norm")
+    return (
+        max(1, int(source.get("page_num") or 1)),
+        box if isinstance(box, list) else [],
+        max(0.0, min(1.0, float(leaf.get("confidence") or 0.0))),
+    )
+
+
 def validate_facts(
     result: dict,
     annotations: Any,
@@ -94,62 +117,42 @@ def validate_facts(
     doc_id: str,
 ) -> list[Fact]:
     result_dict = result if isinstance(result, dict) else {}
-
-    # Top-level report date fallback
     report_date = normalize_date(result_dict.get("report_date"))
-
-    # Match LAB_REPORT_SCHEMA ("lab_results") with fallback to "items"
-    raw_items = result_dict.get("lab_results") or result_dict.get("items") or []
     facts: list[Fact] = []
 
-    ann_dict = annotations if isinstance(annotations, dict) else {}
-    rows = ann_dict.get("lab_results") or ann_dict.get("items") or []
-
-    for index, item in enumerate(raw_items):
-        if not isinstance(item, dict):
-            continue
-
-        name = str(item.get("test_name") or item.get("name") or "").strip()
+    def add(fact_type, name, value, note, field, unit=None, ref_range=None, date=None):
+        name = str(name or "").strip()
         if not name:
-            continue
-
-        fact_type = str(item.get("type", "lab_test")).strip()
-
-        # Sarvam `annotations` mirrors `result`: each leaf holds confidence + sources.
-        row = rows[index] if index < len(rows) and isinstance(rows[index], dict) else {}
-        leaf = row.get("value") if isinstance(row.get("value"), dict) else {}
-        sources = leaf.get("sources") if isinstance(leaf.get("sources"), list) else []
-        source = sources[0] if sources and isinstance(sources[0], dict) else {}
-
-        page = max(1, int(source.get("page_num") or 1))
-        raw_box = source.get("bbox_norm")
-        box = raw_box if isinstance(raw_box, list) else []
-        confidence = float(leaf.get("confidence") or 0.0)
-
-        norm_date = normalize_date(item.get("date")) or report_date
-        norm_unit = normalize_unit(item.get("unit"))
-        norm_value = normalize_value(item.get("value"))
-
-        if confidence < 0.80 or norm_date is None or norm_value is None:
-            status = "needs_review"
-        else:
-            status = "auto_extracted"
-
+            return
+        page, box, confidence = _evidence(note, field)
+        date = normalize_date(date) or report_date
+        status = (
+            "needs_review"
+            if confidence < 0.80 or date is None or value is None
+            else "auto_extracted"
+        )
         facts.append(
             Fact(
-                profile_id=profile_id,
-                type=fact_type,
-                name=name,
-                value=norm_value,
-                unit=norm_unit,
-                ref_range=item.get("ref_range"),
-                date=norm_date,
-                doc_id=doc_id,
-                page=page,
-                box=box,
-                confidence=confidence,
-                status=status,
+                profile_id=profile_id, type=fact_type, name=name, value=value,
+                unit=unit, ref_range=ref_range, date=date, doc_id=doc_id,
+                page=page, box=box, confidence=confidence, status=status,
             )
         )
+
+    for item, note in _section(result, annotations, "lab_results"):
+        add("lab", item.get("test_name"), normalize_value(item.get("value")), note, "value",
+            unit=normalize_unit(item.get("unit")), ref_range=item.get("ref_range"),
+            date=item.get("date"))
+
+    for item, note in _section(result, annotations, "medicines"):
+        details = [str(item.get(k) or "").strip() for k in ("dosage", "frequency", "duration")]
+        add("medicine", item.get("medicine_name"),
+            " | ".join(d for d in details if d) or "Dose not stated", note, "medicine_name")
+
+    for item, note in _section(result, annotations, "diagnoses"):
+        add("admission", item.get("diagnosis"), "Written in document", note, "diagnosis")
+
+    for item, note in _section(result, annotations, "bill_items"):
+        add("bill", item.get("item"), normalize_value(item.get("amount")), note, "amount")
 
     return facts

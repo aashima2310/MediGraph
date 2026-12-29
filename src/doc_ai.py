@@ -1,4 +1,5 @@
 import io
+import json
 import mimetypes
 import os
 import time
@@ -6,6 +7,8 @@ import urllib.request
 import zipfile
 from dotenv import load_dotenv
 from sarvamai import SarvamAI
+
+from src.schemas import SCHEMAS
 
 load_dotenv()
 client = SarvamAI(api_subscription_key=os.environ["SARVAM_API_KEY"])
@@ -37,7 +40,10 @@ def classify_document(file_path: str):
     if st.status not in ("completed", "partially_completed"):
         raise RuntimeError(f"Classify failed: {st.status}")
 
-    return client.doc_ai.get_results(job_id=job.job_id).result
+    result = client.doc_ai.get_results(job_id=job.job_id).result
+    if isinstance(result, dict):
+        return result.get("type")
+    return getattr(result, "type", None)
 
 
 def parse_document(file_path: str, language: str = "en-IN") -> str:
@@ -67,31 +73,8 @@ def parse_document(file_path: str, language: str = "en-IN") -> str:
             )
 
 
-import json
-
-LAB_REPORT_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "patient_name": {"type": "string", "description": "Name of the patient"},
-        "report_date": {"type": "string", "description": "Date of the report"},
-        "provider_name": {"type": "string", "description": "Lab or hospital name"},
-        "lab_results": {
-            "type": "array",
-            "description": "List of all lab tests in the report",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "test_name": {"type": "string", "description": "Name of the test"},
-                    "value": {"type": "string", "description": "Measured test value"},
-                    "unit": {"type": "string", "description": "Unit of measurement"},
-                    "ref_range": {"type": "string", "description": "Reference range"},
-                },
-            },
-        },
-    },
-}
-
-def extract_facts(file_path: str, schema: dict = LAB_REPORT_SCHEMA, language: str = "en-IN"):
+def extract_facts(file_path: str, doc_type: str = "lab_report", language: str = "en-IN"):
+    schema = SCHEMAS.get(doc_type, SCHEMAS["lab_report"])
     with open(file_path, "rb") as f:
         job = client.doc_ai.extract(
             file=[(os.path.basename(file_path), f, mimetypes.guess_type(file_path)[0] or "application/pdf")],
@@ -112,14 +95,3 @@ def extract_facts(file_path: str, schema: dict = LAB_REPORT_SCHEMA, language: st
     res = client.doc_ai.get_results(job_id=job.job_id)
     return res.result, res.annotations  # annotations gives you confidence + page/box!
 
-if __name__ == "__main__":
-    pdf_path = "/workspaces/MediGraph/dummy_medical_lab_report.pdf"
-
-    doc_type = classify_document(pdf_path)
-    markdown_text = parse_document(pdf_path)
-    result, annotations = extract_facts(pdf_path)
-
-    print("TYPE:", doc_type)
-    print("MARKDOWN:", markdown_text[:300])  # preview first 300 chars
-    print("RESULT:", result)
-    print("ANNOTATIONS:", annotations)
