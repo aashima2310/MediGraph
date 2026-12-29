@@ -10,6 +10,7 @@ import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../data/workspace.dart';
 import '../../widgets/controls.dart';
+import '../../widgets/medicine_reminder_prompt.dart';
 import '../../widgets/screen.dart';
 import '../../widgets/status.dart';
 import '../../widgets/result_bars.dart';
@@ -327,12 +328,25 @@ class RemindersScreen extends ConsumerWidget {
               ),
               data: (all) {
                 final items = all.where((r) => r.profileId == id).toList();
-                if (items.isEmpty) {
+                final facts =
+                    ref.watch(timelineProvider(id)).value ??
+                    const <MedicalFact>[];
+                final suggestedMeds = unscheduledMedicines(facts, items);
+                if (items.isEmpty && suggestedMeds.isEmpty) {
                   return const LocalText('No reminders for this profile.');
                 }
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (suggestedMeds.isNotEmpty) ...[
+                      MedicineReminderPromptCard(
+                        profileId: id,
+                        medicines: suggestedMeds,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (items.isEmpty)
+                      const LocalText('No reminders for this profile.'),
                     for (final r in items) ...[
                       SurfaceCard(
                         child: Column(

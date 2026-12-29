@@ -199,4 +199,13 @@ const _hindi = <String, String>{
   'Darker text and clearer card borders': 'गहरा टेक्स्ट और स्पष्ट कार्ड बॉर्डर',
   'Preview': 'पूर्वावलोकन',
   'Reset to standard': 'सामान्य पर रीसेट करें',
+  'Medicines found': 'दवाइयाँ मिलीं',
+  'Your doctor prescribed this medicine. Should I add a reminder?':
+      'आपके डॉक्टर ने यह दवाई लिखी है। क्या मैं अनुस्मारक जोड़ दूँ?',
+  'Your doctor prescribed': 'आपके डॉक्टर ने लिखी हैं',
+  'medicines. Should I add reminders for them?':
+      'दवाइयाँ। क्या मैं इनके लिए अनुस्मारक जोड़ दूँ?',
+  'Yes, add reminders': 'हाँ, अनुस्मारक जोड़ें',
+  'Adding reminders…': 'अनुस्मारक जोड़े जा रहे हैं…',
+  'Not now': 'अभी नहीं',
 };

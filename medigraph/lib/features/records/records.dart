@@ -21,6 +21,7 @@ import '../../data/upload_previews.dart';
 import '../../data/workspace.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/hover_info.dart';
+import '../../widgets/medicine_reminder_prompt.dart';
 import '../../widgets/original_image_preview.dart';
 import '../../widgets/original_pdf_preview.dart';
 import '../../widgets/screen.dart';
@@ -327,6 +328,24 @@ class _ReviewFactsState extends ConsumerState<_ReviewFacts> {
       for (final fact in _facts) {
         ref.invalidate(timelineProvider(fact.profileId));
         ref.invalidate(documentsProvider(fact.profileId));
+      }
+      if (!mounted) return;
+      final medicines = _facts.where(isMedicineFact).toList();
+      if (medicines.isNotEmpty) {
+        final existing =
+            ref.read(reminderStoreProvider).value ?? const <Reminder>[];
+        final profileId = medicines.first.profileId;
+        final suggestions = unscheduledMedicines(
+          medicines,
+          existing.where((r) => r.profileId == profileId).toList(),
+        );
+        if (suggestions.isNotEmpty && mounted) {
+          await showMedicineReminderDialog(
+            context,
+            profileId: profileId,
+            medicines: suggestions,
+          );
+        }
       }
       if (mounted) context.go(AppRoutes.timeline);
     } catch (_) {

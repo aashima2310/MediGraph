@@ -97,6 +97,7 @@ class ReminderStore extends AsyncNotifier<List<Reminder>> {
     DateTime date,
     String description, {
     String? id,
+    bool confirmed = false,
   }) async {
     final items = state.value;
     if (items == null || title.trim().isEmpty) return;
@@ -109,7 +110,7 @@ class ReminderStore extends AsyncNotifier<List<Reminder>> {
         'title': title.trim(),
         'description': description.trim(),
         'reminder_date': date.toIso8601String().split('T').first,
-        'confirmed': false,
+        'confirmed': confirmed,
         'completed': false,
       }, id: id);
       savedId = row['id'] as String;
@@ -123,7 +124,7 @@ class ReminderStore extends AsyncNotifier<List<Reminder>> {
           profileId: profileId,
           title: title.trim(),
           date: date,
-          confirmed: false,
+          confirmed: confirmed,
           description: description.trim(),
           localOnly: database == null,
         ),
@@ -136,7 +137,7 @@ class ReminderStore extends AsyncNotifier<List<Reminder>> {
               title: title.trim(),
               date: date,
               description: description.trim(),
-              confirmed: false,
+              confirmed: confirmed,
               completed: false,
               localOnly: database == null,
             )
