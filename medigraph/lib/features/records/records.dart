@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/material.dart';
 import '../../widgets/header_art.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,18 +42,18 @@ class _AddDocumentScreenState extends ConsumerState<AddDocumentScreen> {
   bool _busy = false;
 
   Future<void> _upload({bool sample = false, bool camera = false}) async {
-    setState(() {
-      _busy = true;
-    });
     try {
       late final List<int> bytes;
       late final String name;
       if (sample) {
+        setState(() => _busy = true);
         bytes = utf8.encode('Fictional demo report');
         name = 'Sample blood report.pdf';
-      } else if (camera) {
+      } else if (camera && !kIsWeb) {
         final image = await ImagePicker().pickImage(source: ImageSource.camera);
         if (image == null) return;
+        if (!mounted) return;
+        setState(() => _busy = true);
         bytes = await image.readAsBytes();
         name = image.name;
       } else {
@@ -61,17 +62,24 @@ class _AddDocumentScreenState extends ConsumerState<AddDocumentScreen> {
           allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg'],
         );
         if (file == null) return;
+        if (!mounted) return;
+        setState(() => _busy = true);
         bytes = await file.readAsBytes();
         name = file.name;
       }
+      debugPrint('[upload] picked $name (${bytes.length} bytes)');
       if (!mounted) return;
       var uploadProfileId = ref.read(selectedProfileProvider);
       if (uploadProfileId.isEmpty) {
-        final profiles = await ref.read(profilesProvider.future);
+        final profiles = await ref
+            .read(medicalRepositoryProvider)
+            .profiles()
+            .timeout(const Duration(seconds: 20));
         if (profiles.isEmpty) throw StateError('No profile loaded.');
         uploadProfileId = profiles.first.id;
         ref.read(selectedProfileProvider.notifier).select(uploadProfileId);
       }
+      debugPrint('[upload] posting for profile $uploadProfileId');
       if (!mounted) return;
       final result = await ref
           .read(medicalRepositoryProvider)
@@ -93,6 +101,7 @@ class _AddDocumentScreenState extends ConsumerState<AddDocumentScreen> {
         context.push(AppRoutes.reading(result['job_id'] as String));
       }
     } catch (error) {
+      debugPrint('[upload] failed: $error');
       if (mounted) {
         final offline =
             error is DioException &&
