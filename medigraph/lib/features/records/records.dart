@@ -696,7 +696,6 @@ class SourceProofScreen extends ConsumerWidget {
                           : 'Original file preview is unavailable.',
                     ),
                   ),
-                // TODO(backend): Add extracted-value overlays after OCR is connected.
               ],
             ),
           ),

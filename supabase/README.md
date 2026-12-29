@@ -12,6 +12,9 @@ They have not been applied to a hosted project.
 | `20261227120200_followups_details.sql` | Follow-ups and profile details |
 | `20261227120300_claims.sql` | Claim checklists and document selections |
 | `20261227120400_indexes.sql` | Query indexes |
+| `20261227120500_workspace_ownership_rls_storage.sql` | Workspace ownership, RLS policies, and private storage bucket |
+| `20261229120000_document_text.sql` | Adds `parsed_text` column on `documents` for full-text RAG |
+| `20261229130000_chat_messages.sql` | Persistent `chat_messages` table (service role only) |
 
 `seed.sql` contains fictional development rows and can be run repeatedly.
 It contains no original medical files.

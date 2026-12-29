@@ -1,41 +1,72 @@
-# MediGraph graph service
+# MediGraph Graph Service (Neo4j)
 
-The service returns graph nodes and edges for the Flutter graph screen.
-The default application reads the fictional Flutter fixture.
+Serves the four-column medical knowledge graph (`Patient → Document → Result → Test`) backed by **Neo4j** (or the mock fixture when Neo4j env vars are unset).
 
-## Local demo
+## Graph Schema
+
+```cypher
+(:Profile {id, name})
+  -[:HAS_DOCUMENT]-> (:Document {id, title, date, profile_id})
+  -[:HAS_RESULT]->   (:Result   {key, id, profile_id, type, name, value, unit, ref_range, date, doc_id, page, box, confidence, status})
+  -[:MEASURES]->     (:Test     {key, name})
+```
+
+## Run with Neo4j
+
+### Option A: Neo4j Aura Free (recommended — no Docker needed)
+1. Create a free database at https://neo4j.com/cloud/platform/aura-graph-database/.
+2. Put `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`, and `NEO4J_DATABASE` in `.env` at the repo root.
+
+### Option B: Local Docker
+```bash
+docker compose -f docker-compose.neo4j.yml up -d
+```
+Then set in `.env`:
+```env
+NEO4J_URI=bolt://localhost:7687
+NEO4J_USERNAME=neo4j
+NEO4J_PASSWORD=medigraph123
+NEO4J_DATABASE=neo4j
+```
+Open Neo4j Browser at `http://localhost:7474`.
+
+## Start the Service
 
 From `graph_service/`:
-
-```text
+```bash
 python -m pip install -r requirements.txt
-python -m uvicorn medigraph_graph.main:app --host 127.0.0.1 --port 8000
+python -m uvicorn medigraph_graph.main:app --host 127.0.0.1 --port 8001
 ```
 
-The demo endpoints are `GET /health` and `GET /graph/{profile_id}`.
-For the Flutter desktop demo, set the graph URL at launch from `medigraph/`.
+## Backfill Existing Supabase Records
 
-```text
-flutter run --dart-define=GRAPH_API_BASE_URL=http://127.0.0.1:8000
+From the repo root:
+```bash
+python scripts/sync_supabase_to_neo4j.py
 ```
 
-When the URL is omitted, the graph is built from the existing Flutter records.
-Mobile emulators and physical devices have different host addresses.
+New uploads and confirmed facts on the main FastAPI server (`src/api.py`) also sync automatically to Neo4j when `NEO4J_*` env vars are set.
 
-## Neo4j repository
+## Endpoints
 
-`create_neo4j_app(driver, database)` accepts an existing Neo4j Python driver.
-It reads `Profile` nodes connected by `HAS_DOCUMENT` to `Document` nodes,
-then by `HAS_RESULT` to `Result` nodes. Profile nodes have `id` and `name`,
-documents have `title`, and result properties use the Flutter
-`MedicalFact` JSON fields, including `profile_id` and `doc_id`.
-The supplied driver is owned and closed by the caller.
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/health` | Health + active backend (`neo4j` or `fixture`) |
+| `GET` | `/graph/{profile_id}` | Four-column graph nodes & edges with `relation` labels |
+| `GET` | `/graph/{profile_id}/test/{test_name}` | Chronological history for one test |
+| `POST` | `/graph/sync` | Idempotently sync `{profile_id, profile_name, documents, facts}` (optional `X-Sync-Token`) |
+| `DELETE` | `/graph/documents/{doc_id}` | Delete a document and its result nodes (optional `X-Sync-Token`) |
 
-The default app uses fixtures. A running Neo4j instance has not been connected
-or tested by this project. Graph population and synchronization with Supabase
-remain separate integration work.
+## Flutter
+
+The Flutter graph screen uses `GRAPH_API_BASE_URL` if set, otherwise `API_BASE_URL`, otherwise the local in-app graph:
+```bash
+flutter run --dart-define=GRAPH_API_BASE_URL=http://127.0.0.1:8001
+```
 
 ## Tests
 
-From `graph_service/`, run `python -m pytest`. Tests cover the demo API,
-graph construction and repository calls using a test driver.
+From `graph_service/`:
+```bash
+python -m pytest
+```

@@ -1,14 +1,51 @@
 import json
 import os
+import re
+from typing import Any
+
 from dotenv import load_dotenv
-from sarvamai import SarvamAI
 
 load_dotenv()
-client = SarvamAI(api_subscription_key=os.environ["SARVAM_API_KEY"])
+
+_client = None
+
+
+def _get_client():
+    global _client
+    if _client is None:
+        from sarvamai import SarvamAI
+
+        api_key = os.environ.get("SARVAM_API_KEY", "").strip()
+        if not api_key:
+            raise RuntimeError("SARVAM_API_KEY is not set.")
+        _client = SarvamAI(api_subscription_key=api_key)
+    return _client
+
+
+def _parse_numeric(raw_value: Any) -> float | None:
+    if raw_value is None or isinstance(raw_value, bool):
+        return None
+    if isinstance(raw_value, (int, float)):
+        return float(raw_value)
+    cleaned = str(raw_value).strip()
+    if not cleaned:
+        return None
+    numeric_str = cleaned.replace(",", "").lstrip("<>≈=~ ").strip()
+    try:
+        return float(numeric_str)
+    except ValueError:
+        return None
+
+
+def _values_equal(a: Any, b: Any) -> bool:
+    num_a = _parse_numeric(a)
+    num_b = _parse_numeric(b)
+    if num_a is not None and num_b is not None:
+        return abs(num_a - num_b) < 1e-9
+    return str(a or "").strip().lower() == str(b or "").strip().lower()
 
 
 def compare_test(facts: list[dict], test_name: str) -> dict:
-
     matched = [
         f for f in facts
         if f.get("name", "").strip().lower() == test_name.strip().lower()
@@ -20,7 +57,7 @@ def compare_test(facts: list[dict], test_name: str) -> dict:
     if not matched:
         return {"test_name": test_name, "comparable": False, "message": "No dated records found.", "history": []}
 
-    units = {f.get("unit") for f in matched if f.get("unit")}
+    units = {str(f.get("unit") or "").strip() for f in matched if str(f.get("unit") or "").strip()}
     if len(units) > 1:
         return {
             "test_name": test_name,
@@ -29,13 +66,15 @@ def compare_test(facts: list[dict], test_name: str) -> dict:
             "history": matched,
         }
 
-    numeric_records = [f for f in matched if isinstance(f.get("value"), (int, float))]
+    numeric_values = [
+        val for f in matched if (val := _parse_numeric(f.get("value"))) is not None
+    ]
     delta = None
     trend = "insufficient_data"
 
-    if len(numeric_records) >= 2:
-        prev_val = numeric_records[-2]["value"]
-        curr_val = numeric_records[-1]["value"]
+    if len(numeric_values) >= 2:
+        prev_val = numeric_values[-2]
+        curr_val = numeric_values[-1]
         delta = round(curr_val - prev_val, 2)
         if delta > 0:
             trend = "increasing"
@@ -71,16 +110,17 @@ def detect_conflicts(facts: list[dict]) -> list[dict]:
     for f in facts:
         name = f.get("name", "").strip()
         date = f.get("date")
+        missing_date = not date or date == "1900-01-01"
         doc_id = f.get("doc_id")
 
         # Check 1: Missing date or low-confidence extraction
-        if not date or f.get("status") == "needs_review":
+        if missing_date or f.get("status") == "needs_review":
             alerts.append({
                 "conflict_type": "needs_review",
                 "message": f"'{name}' has a missing date or low confidence and needs user confirmation.",
                 "involved_docs": [doc_id],
             })
-            if not date:
+            if missing_date:
                 continue
 
         # Check 2 & 3: Compare against previously seen fact with same (name, date)
@@ -88,7 +128,11 @@ def detect_conflicts(facts: list[dict]) -> list[dict]:
         if key in seen:
             prev = seen[key]
             if prev.get("doc_id") != doc_id:
-                if prev.get("value") == f.get("value") and prev.get("unit") == f.get("unit"):
+                same_unit = (
+                    str(prev.get("unit") or "").strip().lower()
+                    == str(f.get("unit") or "").strip().lower()
+                )
+                if _values_equal(prev.get("value"), f.get("value")) and same_unit:
                     alerts.append({
                         "conflict_type": "duplicate_record",
                         "message": f"Duplicate '{name}' ({f.get('value')} {f.get('unit')}) on {date}.",
@@ -109,8 +153,35 @@ def detect_conflicts(facts: list[dict]) -> list[dict]:
     return alerts
 
 
+def split_visit_prep(text: str) -> tuple[str, list[str]]:
+    """Split visit-prep output into (summary, questions) safely."""
+    raw = (text or "").strip()
+    if not raw:
+        return "Summary unavailable.", []
+
+    match = re.search(
+        r"(?im)^\s*(?:#{1,4}\s*|\*{0,2}(?:\d+\.?\s*)?)"
+        r"(?:questions\s*:|questions\s+to\s+ask\s+(?:the\s+|your\s+)?doctor[^\n]*)\s*\*{0,2}\s*$",
+        raw,
+    )
+    if match:
+        summary = raw[: match.start()].strip(" \n*#")
+        tail = raw[match.end() :]
+    elif "QUESTIONS:" in raw:
+        summary, _, tail = raw.partition("QUESTIONS:")
+        summary = summary.strip(" \n*#")
+    else:
+        return raw.strip(" \n*#"), []
+
+    questions = []
+    for line in tail.splitlines():
+        cleaned = re.sub(r"^(?:[-*\u2022]+|\d+[.)])\s*", "", line.strip()).strip()
+        if cleaned:
+            questions.append(cleaned)
+    return summary or raw.strip(" \n*#"), questions
+
+
 def generate_visit_prep(facts: list[dict], conflicts: list[dict]) -> str:
-   
     payload = json.dumps({"records": facts, "flagged_conflicts": conflicts}, indent=2)
 
     system_instructions = (
@@ -124,7 +195,7 @@ def generate_visit_prep(facts: list[dict], conflicts: list[dict]) -> str:
         f"PATIENT DATA:\n{payload}"
     )
 
-    response = client.chat.completions(
+    response = _get_client().chat.completions(
         model="sarvam-105b-conversations",
         messages=[
             {"role": "system", "content": system_instructions},

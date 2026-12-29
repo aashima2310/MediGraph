@@ -1,5 +1,6 @@
 sarvamai
 supabase
+neo4j>=5.26,<7
 python-dotenv
 pydantic
 fastapi

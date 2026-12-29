@@ -16,6 +16,7 @@ from src.db import (
     get_chat,
     get_documents,
     get_facts,
+    get_profile_name,
     get_reminders,
     get_supabase,
     reminder_profile_id,
@@ -28,7 +29,13 @@ from src.db import (
 )
 from src.doc_ai import classify_document, extract_facts, parse_document
 from src.naming import label_documents, readable
-from src.insights import compare_test, detect_conflicts, generate_visit_prep
+from src.neo4j_sync import (
+    get_profile_graph,
+    sync_confirmed_facts as sync_neo4j_confirmed_facts,
+    sync_document_and_facts as sync_neo4j_document,
+    sync_profile_snapshot as sync_neo4j_profile,
+)
+from src.insights import compare_test, detect_conflicts, generate_visit_prep, split_visit_prep
 from src.qa_voice import run_qa_pipeline
 from src.reminders import build_reminders
 from src.schemas import SCHEMAS
@@ -36,17 +43,29 @@ from src.validator import validate_facts
 
 app = FastAPI(title="MediGraph ML API", version="2.0.0")
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+_cors_env = os.environ.get("CORS_ORIGINS", "").strip()
+if _cors_env:
+    _allowed_origins = [o.strip() for o in _cors_env.split(",") if o.strip()]
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_allowed_origins,
+        allow_credentials="*" not in _allowed_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+else:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 AUDIO_DIR = os.path.join(tempfile.gettempdir(), "medigraph_audio")
 os.makedirs(AUDIO_DIR, exist_ok=True)
 
+MAX_JOBS = 200
 JOBS: dict[str, dict[str, Any]] = {}
 
 LANG_MAP = {
@@ -182,15 +201,32 @@ async def upload_document(
             await run_in_threadpool(save_reminders, profile_id, build_reminders(result))
         except Exception as exc:
             print(f"[api] reminders not saved: {exc}")
+        try:
+            profile_name = await run_in_threadpool(get_profile_name, profile_id)
+            doc_title = os.path.splitext(os.path.basename(filename))[0].replace("_", " ").strip() or "Medical Report"
+            await run_in_threadpool(
+                sync_neo4j_document,
+                profile_id=profile_id,
+                profile_name=profile_name,
+                doc_id=doc_id,
+                document_title=doc_title,
+                document_date=saved_facts[0].get("date") if saved_facts else None,
+                facts=saved_facts,
+            )
+        except Exception as exc:
+            print(f"[api] neo4j sync skipped: {exc}")
 
-        JOBS[job_id] = {
+        payload = {
             "job_id": job_id,
             "status": "completed",
             "doc_id": doc_id,
             "doc_type": doc_type,
             "facts": saved_facts,
         }
-        return JOBS[job_id]
+        if len(JOBS) >= MAX_JOBS:
+            JOBS.pop(next(iter(JOBS)), None)
+        JOBS[job_id] = payload
+        return payload
     finally:
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
@@ -215,7 +251,7 @@ def get_timeline(
     require_profile(request, profile_id)
     start = from_param or from_date
     end = to_param or to_date
-    facts = get_facts(profile_id)
+    facts = [to_app(f) for f in get_facts(profile_id)]
     if start:
         facts = [f for f in facts if f.get("date") and f["date"] >= start[:10]]
     if end:
@@ -234,6 +270,10 @@ def confirm_facts(req: ConfirmFactsRequest, request: Request):
     for profile_id in {str(f.get("profile_id")) for f in req.facts}:
         require_profile(request, profile_id)
     count = confirm_facts_in_db(req.facts)
+    try:
+        sync_neo4j_confirmed_facts(req.facts)
+    except Exception as exc:
+        print(f"[api] neo4j confirm sync skipped: {exc}")
     return {"status": "confirmed", "count": count}
 
 
@@ -241,9 +281,12 @@ def confirm_facts(req: ConfirmFactsRequest, request: Request):
 @app.get("/compare/{profile_id}/{test}")
 def compare_profile_test(profile_id: str, test: str, request: Request):
     require_profile(request, profile_id)
-    facts = get_facts(profile_id)
+    facts = [to_app(f) for f in get_facts(profile_id)]
     wanted = test.strip().lower()
-    values = [f for f in facts if f.get("name", "").strip().lower() == wanted]
+    values = sorted(
+        (f for f in facts if f.get("name", "").strip().lower() == wanted),
+        key=lambda x: x.get("date") or "",
+    )
     # The app reads "values" (full facts).
     return {**compare_test(facts, test), "values": values}
 
@@ -337,9 +380,49 @@ def chat_history(profile_id: str, request: Request):
 # 7. Confirm Reminder
 @app.post("/reminders/confirm")
 def confirm_reminder(req: ConfirmReminderRequest, request: Request):
-    require_profile(request, reminder_profile_id(req.task_id) or "")
+    owner_profile = reminder_profile_id(req.task_id)
+    if get_supabase() is not None and not owner_profile:
+        raise HTTPException(status_code=404, detail="Reminder not found")
+    require_profile(request, owner_profile or "")
     confirm_reminder_in_db(req.task_id)
     return {"task_id": req.task_id, "status": "confirmed"}
+
+
+# 9. Knowledge Graph (Neo4j when configured, else built from Supabase records)
+@app.get("/graph/{profile_id}")
+def get_graph(profile_id: str, request: Request):
+    require_profile(request, profile_id)
+    profile_name = get_profile_name(profile_id)
+    documents = get_documents(profile_id)
+    facts = [to_app(f) for f in get_facts(profile_id)]
+    backend, graph = get_profile_graph(
+        profile_id=profile_id,
+        profile_name=profile_name,
+        documents=documents,
+        facts=facts,
+    )
+    return {**graph, "backend": backend}
+
+
+@app.post("/graph/sync/{profile_id}")
+def sync_graph(profile_id: str, request: Request):
+    require_profile(request, profile_id)
+    profile_name = get_profile_name(profile_id)
+    documents = get_documents(profile_id)
+    facts = [to_app(f) for f in get_facts(profile_id)]
+    counts = sync_neo4j_profile(
+        profile_id=profile_id,
+        profile_name=profile_name,
+        documents=documents,
+        facts=facts,
+    )
+    if counts is None:
+        return {
+            "status": "skipped",
+            "reason": "NEO4J_URI, NEO4J_USERNAME, and NEO4J_PASSWORD are not configured.",
+            "profile_id": profile_id,
+        }
+    return {"status": "synced", "profile_id": profile_id, **counts}
 
 
 # 8. Pipeline 3: Doctor Visit Prep
@@ -358,9 +441,7 @@ def visit_prep(profile_id: str, request: Request):
             [{**c, "involved_docs": [tag(d) for d in c["involved_docs"]]} for c in conflicts],
         )
         text = readable(text, labels)
-        summary, _, tail = text.partition("QUESTIONS:")
-        summary = summary.strip(" \n*#")
-        questions = [q.strip(" -*\u20220123456789.)") for q in tail.splitlines() if q.strip(" -*#")]
+        summary, questions = split_visit_prep(text)
     return {
         "profile_id": profile_id,
         "conflicts": conflicts,

@@ -6,16 +6,29 @@ import time
 import urllib.request
 import zipfile
 from dotenv import load_dotenv
-from sarvamai import SarvamAI
 
 from src.schemas import SCHEMAS
 
 load_dotenv()
-client = SarvamAI(api_subscription_key=os.environ["SARVAM_API_KEY"])
+
+_client = None
 TERMINAL = {"completed", "partially_completed", "failed", "cancelled", "rejected"}
 
 
+def _get_client():
+    global _client
+    if _client is None:
+        from sarvamai import SarvamAI
+
+        api_key = os.environ.get("SARVAM_API_KEY", "").strip()
+        if not api_key:
+            raise RuntimeError("SARVAM_API_KEY is not set.")
+        _client = SarvamAI(api_subscription_key=api_key)
+    return _client
+
+
 def classify_document(file_path: str):
+    client = _get_client()
     with open(file_path, "rb") as f:
         job = client.doc_ai.classify(
             file=[(os.path.basename(file_path), f, mimetypes.guess_type(file_path)[0] or "application/pdf")],
@@ -47,6 +60,7 @@ def classify_document(file_path: str):
 
 
 def parse_document(file_path: str, language: str = "en-IN") -> str:
+    client = _get_client()
     with open(file_path, "rb") as f:
         job = client.doc_ai.parse(
             file=[(os.path.basename(file_path), f, mimetypes.guess_type(file_path)[0] or "application/pdf")],
@@ -74,6 +88,7 @@ def parse_document(file_path: str, language: str = "en-IN") -> str:
 
 
 def extract_facts(file_path: str, doc_type: str = "lab_report", language: str = "en-IN"):
+    client = _get_client()
     schema = SCHEMAS.get(doc_type, SCHEMAS["lab_report"])
     with open(file_path, "rb") as f:
         job = client.doc_ai.extract(

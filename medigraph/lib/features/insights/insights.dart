@@ -122,6 +122,8 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
             final facts = MedicalFact.listFromJson(
               snapshot.data!['values'] as List? ?? [],
             )..sort((a, b) => a.date.compareTo(b.date));
+            final trend = snapshot.data!['trend'] as String?;
+            final delta = snapshot.data!['delta'];
             if (facts.isEmpty) {
               return const LocalText('No recorded results for this test.');
             }
@@ -164,6 +166,10 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                           style: AppTextStyles.section,
                         ),
                         const LocalText('Change since first result'),
+                        if (trend != null && trend != 'insufficient_data')
+                          Text(
+                            'Latest trend: $trend${delta != null ? ' ($delta ${facts.first.unit})' : ''}',
+                          ),
                       ],
                     ),
                   ),

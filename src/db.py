@@ -6,20 +6,19 @@ import uuid
 from typing import Any
 
 from dotenv import load_dotenv
-from supabase import Client, create_client
 
 load_dotenv()
 
 SCHEMA = "medigraph"
 STORAGE_BUCKET = "medigraph-documents"
 
-_client: Client | None = None
+_client: Any = None
 _MEMORY_FACTS: dict[str, list[dict]] = {}
 _MEMORY_REMINDERS: dict[str, list[dict]] = {}
 _MEMORY_TEXTS: dict[str, list[dict]] = {}
 
 
-def get_supabase() -> Client | None:
+def get_supabase() -> Any:
     global _client
     if _client is not None:
         return _client
@@ -27,6 +26,8 @@ def get_supabase() -> Client | None:
     key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
     if not url or not key:
         return None
+    from supabase import create_client
+
     _client = create_client(url, key)
     return _client
 
@@ -332,8 +333,11 @@ def confirm_reminder_in_db(task_id: str) -> bool:
     return bool(res.data)
 
 def user_id_from_token(token: str) -> str | None:
+    sb = get_supabase()
+    if sb is None or not token:
+        return None
     try:
-        return str(get_supabase().auth.get_user(token).user.id)
+        return str(sb.auth.get_user(token).user.id)
     except Exception as exc:
         print(f"[db] token rejected: {exc}")
         return None
@@ -388,6 +392,15 @@ def save_document_text(profile_id: str, doc_id: str, text: str) -> None:
         tbl.update({"parsed_text": text[:60000]}).eq("id", doc_id).eq("profile_id", profile_id).execute()
     except Exception as exc:  # e.g. the parsed_text migration has not been run
         print(f"[db] parsed text not saved: {exc}")
+
+
+def get_profile_name(profile_id: str) -> str:
+    tbl = _table("profiles")
+    if tbl is None or not is_uuid(profile_id):
+        return profile_id
+    res = tbl.select("name").eq("id", profile_id).limit(1).execute()
+    rows = res.data or []
+    return str(rows[0].get("name") or profile_id) if rows else profile_id
 
 
 def get_documents(profile_id: str) -> list[dict]:

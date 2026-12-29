@@ -90,7 +90,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 answer: t['answer'] as String,
                 sources: MedicalFact.listFromJson(
                   t['sources'] as List? ?? [],
-                ),
+                ).where((fact) => fact.profileId == profileId).toList(),
                 refused: t['intent'] == 'medical_advice_refusal',
                 audioUrl: null,
               ),

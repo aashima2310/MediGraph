@@ -98,7 +98,7 @@ class RecordGraphScreen extends ConsumerWidget {
       icon: Icons.account_tree_outlined,
       back: true,
       children: [
-        if (AppConfig.graphApiBaseUrl.isNotEmpty)
+        if (effectiveGraphBaseUrl().isNotEmpty)
           ref
               .watch(graphApiProvider(id))
               .when(
@@ -110,7 +110,10 @@ class RecordGraphScreen extends ConsumerWidget {
                     ? const LocalText(
                         'No recorded facts are available to connect.',
                       )
-                    : _RecordGraph(graph: graph),
+                    : _RecordGraph(
+                        graph: graph,
+                        onRefresh: () => ref.invalidate(graphApiProvider(id)),
+                      ),
               )
         else
           ref
@@ -139,8 +142,9 @@ class RecordGraphScreen extends ConsumerWidget {
 }
 
 class _RecordGraph extends StatefulWidget {
-  const _RecordGraph({required this.graph});
+  const _RecordGraph({required this.graph, this.onRefresh});
   final MedicalGraph graph;
+  final VoidCallback? onRefresh;
   @override
   State<_RecordGraph> createState() => _RecordGraphState();
 }
@@ -181,9 +185,43 @@ class _RecordGraphState extends State<_RecordGraph> {
     const nodeHeight = 52.0;
     Offset position(int col, int row) =>
         Offset(12 + col * 160.0, 12 + row * 72.0);
+    final incomingRels = [
+      for (final edge in widget.graph.edges)
+        if (edge.$2 == selected.id) widget.graph.relations[edge] ?? 'CONNECTED',
+    ];
+    final outgoingRels = [
+      for (final edge in widget.graph.edges)
+        if (edge.$1 == selected.id) widget.graph.relations[edge] ?? 'CONNECTED',
+    ];
+    final sourceLabel = switch (widget.graph.backend) {
+      'neo4j' => 'Neo4j graph',
+      'supabase' => 'Supabase graph',
+      'local' => 'Local records',
+      _ => 'Graph API',
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Chip(
+              avatar: const Icon(Icons.hub_outlined, size: 16),
+              label: Text(sourceLabel),
+            ),
+            Chip(label: Text('${widget.graph.nodes.length} nodes')),
+            Chip(label: Text('${widget.graph.edges.length} links')),
+            if (widget.onRefresh != null)
+              IconButton(
+                tooltip: 'Refresh graph',
+                onPressed: widget.onRefresh,
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
         const LocalText(
           'Pinch to zoom, drag to explore, or select a node for details.',
         ),
@@ -270,6 +308,20 @@ class _RecordGraphState extends State<_RecordGraph> {
             children: [
               LocalText(selected.kind),
               SectionTitle(selected.label),
+              if (incomingRels.isNotEmpty || outgoingRels.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    for (final rel in {...incomingRels, ...outgoingRels})
+                      Chip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(rel, style: const TextStyle(fontSize: 11)),
+                      ),
+                  ],
+                ),
+              ],
               if (selected.fact case final fact?) ...[
                 Text(displayDate(fact.date)),
                 TextButton(
@@ -294,43 +346,57 @@ class _GraphNode extends StatelessWidget {
   final GraphNode node;
   final bool selected;
   final VoidCallback onTap;
+  Color _kindColor(String kind) => switch (kind) {
+    'Patient' => AppColors.violet,
+    'Document' => AppColors.teal,
+    'Result' => AppColors.pink,
+    'Test' => AppColors.amber,
+    _ => AppColors.violet,
+  };
+
   @override
-  Widget build(BuildContext context) => Material(
-    color: selected ? AppColors.navActive : AppColors.background,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: BorderSide(color: selected ? AppColors.violet : AppColors.lilac),
-    ),
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  node.kind,
-                  style: const TextStyle(fontSize: 11, color: AppColors.violet),
-                ),
-              ),
-            ),
-            Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(node.label, maxLines: 1),
-              ),
-            ),
-          ],
+  Widget build(BuildContext context) {
+    final accent = _kindColor(node.kind);
+    return Material(
+      color: selected ? accent.withValues(alpha: .14) : AppColors.background,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: selected ? accent : accent.withValues(alpha: .45),
+          width: selected ? 2 : 1,
         ),
       ),
-    ),
-  );
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    node.kind,
+                    style: TextStyle(fontSize: 11, color: accent),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(node.label, maxLines: 1),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Edges extends CustomPainter {

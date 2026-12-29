@@ -3,14 +3,28 @@ import json
 import os
 import re
 from dotenv import load_dotenv
-from sarvamai import SarvamAI
 
 from src.naming import label_documents, readable, test_keys
 from src.rag import select_notes
 
 load_dotenv()
-client = SarvamAI(api_subscription_key=os.environ["SARVAM_API_KEY"])
 
+_client = None
+
+
+def _get_client():
+    global _client
+    if _client is None:
+        from sarvamai import SarvamAI
+
+        api_key = os.environ.get("SARVAM_API_KEY", "").strip()
+        if not api_key:
+            raise RuntimeError("SARVAM_API_KEY is not set.")
+        _client = SarvamAI(api_subscription_key=api_key)
+    return _client
+
+
+# Verified Bulbul v4 Flash speakers; other locales fall back to the Hindi voice.
 BULBUL_SPEAKERS = {
     "en-IN": "simran_en_customer",
     "hi-IN": "aparna_hi_customer",
@@ -20,7 +34,7 @@ BULBUL_SPEAKERS = {
 def transcribe_audio(audio_path: str, mode: str = "codemix") -> str:
     """1. Speech-to-Text (Saaras v4)"""
     with open(audio_path, "rb") as f:
-        response = client.speech_to_text.transcribe(
+        response = _get_client().speech_to_text.transcribe(
             file=f,
             model="saaras:v4",
             mode=mode,
@@ -39,7 +53,7 @@ def route_question(user_text: str, chat_history: list[dict] | None = None) -> st
         )
         state_text = f"RECENT CONVERSATION:\n{history_lines}\n\nCURRENT MESSAGE:\n{user_text}"
 
-    response = client.decisions.create(
+    response = _get_client().decisions.create(
         model="sarvam-prism",
         state=state_text,
         questions={
@@ -114,7 +128,7 @@ def answer_with_sources(
         f"DOCUMENT NOTES:\n{json.dumps(notes or [], ensure_ascii=False)}"
     )
 
-    response = client.chat.completions(
+    response = _get_client().chat.completions(
         model="sarvam-105b-conversations",
         messages=_build_messages(system_instructions, user_text, chat_history),
         temperature=0.2,
@@ -136,7 +150,7 @@ def answer_general_health(
         "Include one brief sentence reminding the user that lab reference ranges vary by lab, age, and sex, and to consult their doctor for personal interpretation."
     )
 
-    response = client.chat.completions(
+    response = _get_client().chat.completions(
         model="sarvam-105b-conversations",
         messages=_build_messages(system_instructions, user_text, chat_history),
         temperature=0.3,
@@ -169,7 +183,7 @@ def answer_reminders(
         f"SAVED REMINDERS:\n{json.dumps(compact, indent=2)}"
     )
 
-    response = client.chat.completions(
+    response = _get_client().chat.completions(
         model="sarvam-105b-conversations",
         messages=_build_messages(system_instructions, user_text, chat_history),
         temperature=0.2,
@@ -259,7 +273,7 @@ def translate_answer(text: str, target_lang: str = "hi-IN") -> str:
     if target_lang == "en-IN":
         return text
 
-    response = client.text.translate(
+    response = _get_client().text.translate(
         input=text[:950],
         source_language_code="auto",
         target_language_code=target_lang,
@@ -293,13 +307,14 @@ def generate_speech(text: str, target_lang: str = "hi-IN", output_path: str = "o
     }
 
     try:
+        tts_client = _get_client()
         try:
-            response = client.text_to_speech.convert(
+            response = tts_client.text_to_speech.convert(
                 **base_kwargs,
                 enable_preprocessing=True,
             )
         except TypeError:
-            response = client.text_to_speech.convert(**base_kwargs)
+            response = tts_client.text_to_speech.convert(**base_kwargs)
 
         audio_bytes = base64.b64decode(response.audios[0])
         os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
