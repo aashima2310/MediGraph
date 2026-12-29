@@ -10,7 +10,6 @@
 ![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)
 ![AI](https://img.shields.io/badge/Document%20AI-Sarvam-FF6B8A)
 ![Graph](https://img.shields.io/badge/Knowledge%20Graph-Neo4j-008CC1?logo=neo4j&logoColor=white)
-![Competition](https://img.shields.io/badge/Built%20for-Sarvam%20AI%20Competition-5B3DF5)
 
 </div>
 
@@ -18,9 +17,9 @@
 
 <div align="center">
 
-## 🏆 Built for the Sarvam AI competition
+## ✨ Sarvam AI powers the assistant
 
-MediGraph puts Sarvam AI APIs to work across **medical-document extraction** and a **multilingual voice assistant**—then connects those experiences to family records, reviewable results, and source pages.
+MediGraph uses Sarvam AI APIs for **medical-document extraction** and its **voice assistant**—then connects those capabilities to family records, reviewable results, and source pages.
 
 | Sarvam AI capability | What it does in MediGraph |
 | --- | --- |
