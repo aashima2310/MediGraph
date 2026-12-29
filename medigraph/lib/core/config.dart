@@ -4,11 +4,11 @@ abstract final class AppConfig {
   static const useMock = bool.fromEnvironment('USE_MOCK', defaultValue: false);
   static const supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
-    defaultValue: 'https://sbbplsvkbfmyiwplzksl.supabase.co',
+    defaultValue: 'https://uaippbpvukclpyoycopl.supabase.co',
   );
   static const supabasePublishableKey = String.fromEnvironment(
     'SUPABASE_PUBLISHABLE_KEY',
-    defaultValue: 'sb_publishable_idtlUrOzFXJ4a-Wbk6WGtw_1WS3Fncm',
+    defaultValue: 'sb_publishable_XS6v7jdRc7jg7SZ_UdK9EA_pB6nW3q7',
   );
   static const supabaseEnabled =
       supabaseUrl != '' && supabasePublishableKey != '';

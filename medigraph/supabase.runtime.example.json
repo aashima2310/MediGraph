@@ -1,5 +1,5 @@
 {
-  "SUPABASE_URL": "https://sbbplsvkbfmyiwplzksl.supabase.co",
+  "SUPABASE_URL": "https://uaippbpvukclpyoycopl.supabase.co",
   "SUPABASE_PUBLISHABLE_KEY": "replace-with-your-publishable-key",
   "USE_MOCK": false,
   "AUTH_REDIRECT_URL": "medigraph://login-callback/"

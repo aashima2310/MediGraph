@@ -41,7 +41,7 @@ Dashboard:
    its client ID and client secret into Supabase's Google provider settings.
 3. Add this Supabase callback under the Google client's **Authorized redirect
    URIs**:
-   `https://sbbplsvkbfmyiwplzksl.supabase.co/auth/v1/callback`
+   `https://uaippbpvukclpyoycopl.supabase.co/auth/v1/callback`
 4. In Supabase **Authentication → URL Configuration**, add
    `medigraph://login-callback/` to **Additional Redirect URLs**.
    When running the Flutter Web app locally in Edge or Chrome, also allow
