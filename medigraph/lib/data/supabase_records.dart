@@ -87,16 +87,30 @@ class DatabaseMedicalRepository implements MedicalRepository {
     });
   }
 
+  static final Map<String, Future<List<FamilyProfile>>> _profilesInFlight = {};
+
   @override
-  Future<List<FamilyProfile>> profiles() async {
+  Future<List<FamilyProfile>> profiles() {
+    return _profilesInFlight[workspaceId] ??= _loadProfiles().whenComplete(
+      () => _profilesInFlight.remove(workspaceId),
+    );
+  }
+
+  Future<List<FamilyProfile>> _loadProfiles() async {
     await _ensureWorkspace();
     var found = await rows.select('profiles', {'workspace_id': workspaceId});
     if (found.isEmpty) {
-      await rows.insert('profiles', {
-        'workspace_id': workspaceId,
-        'name': accountName,
-        'relationship': 'Self',
-      });
+      try {
+        await rows.insert('profiles', {
+          'workspace_id': workspaceId,
+          'name': accountName,
+          'relationship': 'Self',
+        });
+      } catch (_) {
+        found = await rows.select('profiles', {'workspace_id': workspaceId});
+        if (found.isEmpty) rethrow;
+        return [for (final row in found) FamilyProfile.fromJson(row)];
+      }
       found = await rows.select('profiles', {'workspace_id': workspaceId});
     }
     return [for (final row in found) FamilyProfile.fromJson(row)];
