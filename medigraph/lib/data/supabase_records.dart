@@ -101,11 +101,12 @@ class DatabaseMedicalRepository implements MedicalRepository {
     var found = await rows.select('profiles', {'workspace_id': workspaceId});
     if (found.isEmpty) {
       try {
-        await rows.insert('profiles', {
+        final inserted = await rows.insert('profiles', {
           'workspace_id': workspaceId,
           'name': accountName,
           'relationship': 'Self',
         });
+        await _seedSelfHealthDetails(inserted['id'] as String);
       } catch (_) {
         found = await rows.select('profiles', {'workspace_id': workspaceId});
         if (found.isEmpty) rethrow;
@@ -114,6 +115,23 @@ class DatabaseMedicalRepository implements MedicalRepository {
       found = await rows.select('profiles', {'workspace_id': workspaceId});
     }
     return [for (final row in found) FamilyProfile.fromJson(row)];
+  }
+
+  Future<void> _seedSelfHealthDetails(String profileId) async {
+    final meta = _client?.auth.currentUser?.userMetadata;
+    if (meta == null) return;
+    final details = ProfileDetails.fromJson(Map<String, dynamic>.from(meta));
+    if (!details.hasHealthBasics) return;
+    try {
+      final existing = await rows.select('profile_details', {
+        'profile_id': profileId,
+      });
+      if (existing.isEmpty) {
+        await saveProfileDetails(profileId, details);
+      }
+    } catch (_) {
+      // Never block profile loading if optional health details cannot be seeded.
+    }
   }
 
   Future<void> _checkProfile(String id) async {
@@ -328,18 +346,38 @@ class DatabaseMedicalRepository implements MedicalRepository {
     ProfileDetails details,
   ) async {
     await _checkProfile(profileId);
-    final values = {
+    final baseValues = {
       'insurance_provider': details.insuranceProvider,
       'insurance_id': details.insuranceId,
       'emergency_contact': details.emergencyContact,
       'emergency_phone': details.emergencyPhone,
       'notes': details.notes,
     };
+    final fullValues = {
+      ...baseValues,
+      'age': details.age,
+      'gender': details.gender,
+      'height_cm': details.heightCm,
+      'weight_kg': details.weightKg,
+      'blood_group': details.bloodGroup,
+      'allergies': details.allergies,
+      'conditions': details.conditions,
+    };
     final filters = {'profile_id': profileId};
-    if ((await rows.select('profile_details', filters)).isEmpty) {
-      await rows.insert('profile_details', {...filters, ...values});
-    } else {
-      await rows.update('profile_details', values, filters);
+    final exists = (await rows.select('profile_details', filters)).isNotEmpty;
+    Future<void> write(Json payload) async {
+      if (exists) {
+        await rows.update('profile_details', payload, filters);
+      } else {
+        await rows.insert('profile_details', {...filters, ...payload});
+      }
+    }
+
+    try {
+      await write(fullValues);
+    } catch (_) {
+      // Fallback if the health-details migration has not been applied yet.
+      await write(baseValues);
     }
   }
 

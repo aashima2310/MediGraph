@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/display_preferences.dart';
 import '../../core/routes.dart';
 import '../../core/language.dart';
 import '../../core/formatting.dart';
@@ -24,11 +25,24 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selectedId = ref.watch(selectedProfileProvider);
     final profiles = ref.watch(profilesProvider);
+    final authUser = ref.watch(authUserProvider).value;
     final documents = ref.watch(documentsProvider(selectedId));
     final facts = ref.watch(timelineProvider(selectedId));
-    final selected = profiles.value
-        ?.where((p) => p.id == selectedId)
-        .firstOrNull;
+    final profileList = profiles.value;
+    final selected =
+        profileList?.where((p) => p.id == selectedId).firstOrNull ??
+        profileList?.firstOrNull;
+    final fallbackName =
+        (authUser?.userMetadata?['full_name'] as String?)?.trim().isNotEmpty ==
+            true
+        ? (authUser!.userMetadata!['full_name'] as String).trim()
+        : (authUser?.userMetadata?['name'] as String?)?.trim().isNotEmpty ==
+              true
+        ? (authUser!.userMetadata!['name'] as String).trim()
+        : authUser?.email?.split('@').first;
+    final displayName = selected?.name.trim().isNotEmpty == true
+        ? selected!.name.trim()
+        : fallbackName;
     final docs = documents.value;
     final toCheck = docs?.where((d) => d.status == 'needs review').length;
 
@@ -42,13 +56,20 @@ class HomeScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _HomeHeader(
-                  name: selected?.name,
+                  name: displayName,
                   documentCount: docs?.length,
                   reviewCount: toCheck,
-                  profiles: profiles.value ?? const [],
-                  selectedId: selectedId,
+                  profiles: profileList ?? const [],
+                  selectedId: selected?.id ?? selectedId,
                   onSelect: (id) =>
                       ref.read(selectedProfileProvider.notifier).select(id),
+                  darkMode: ref.watch(displayPreferencesProvider).darkMode,
+                  onToggleDarkMode: () {
+                    final prefs = ref.read(displayPreferencesProvider);
+                    ref
+                        .read(displayPreferencesProvider.notifier)
+                        .setDarkMode(!prefs.darkMode);
+                  },
                 ),
                 Transform.translate(
                   offset: const Offset(0, -24),
@@ -169,6 +190,8 @@ class _HomeHeader extends StatelessWidget {
     required this.profiles,
     required this.selectedId,
     required this.onSelect,
+    required this.darkMode,
+    required this.onToggleDarkMode,
   });
 
   final String? name;
@@ -177,12 +200,18 @@ class _HomeHeader extends StatelessWidget {
   final List<FamilyProfile> profiles;
   final String selectedId;
   final ValueChanged<String> onSelect;
+  final bool darkMode;
+  final VoidCallback onToggleDarkMode;
 
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: const BorderRadius.vertical(bottom: Radius.circular(36)),
     child: DecoratedBox(
-      decoration: const BoxDecoration(gradient: AppColors.headerGradient),
+      decoration: BoxDecoration(
+        gradient: Theme.of(context).brightness == Brightness.dark
+            ? AppColors.darkHeaderGradient
+            : AppColors.headerGradient,
+      ),
       child: Stack(
         children: [
           const Positioned(
@@ -212,6 +241,19 @@ class _HomeHeader extends StatelessWidget {
                           height: 1.15,
                           fontWeight: FontWeight.w700,
                         ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: tr(
+                        context,
+                        darkMode ? 'Light mode' : 'Dark mode',
+                      ),
+                      onPressed: onToggleDarkMode,
+                      icon: Icon(
+                        darkMode
+                            ? Icons.light_mode_outlined
+                            : Icons.dark_mode_outlined,
+                        color: Colors.white,
                       ),
                     ),
                     HoverInfo(
@@ -318,62 +360,74 @@ class _AiAssistantBanner extends StatelessWidget {
   const _AiAssistantBanner();
 
   @override
-  Widget build(BuildContext context) => HoverInfo(
-    content: const HoverInfoPanel(
-      title: 'MediGraph AI Assistant',
-      subtitle:
-          'Ask questions by voice or text in English or Hindi. Every answer cites the exact report and page.',
-      badge: 'voice + proof',
-      badgeColor: AppColors.teal,
-      icon: Icons.auto_awesome_rounded,
-      rows: [
-        ('Voice', 'Saaras STT & Bulbul natural speech'),
-        ('Safety', 'No diagnoses — record-grounded only'),
-      ],
-    ),
-    child: RaisedCard(
-      child: Row(
-        children: [
-          AiAvatar(
-            size: 76,
-            showHoverInfo: false,
-            onTap: () => context.push(AppRoutes.voice),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('MediGraph AI', style: AppTextStyles.cardTitle),
-                const SizedBox(height: 2),
-                const Text(
-                  'Tap Speak to hear answers aloud from your records.',
-                  style: AppTextStyles.cardSubtitle,
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    FilledButton.tonalIcon(
-                      onPressed: () => context.push(AppRoutes.voice),
-                      icon: const Icon(Icons.mic_rounded, size: 18),
-                      label: const Text('Speak'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => context.go(AppRoutes.ask),
-                      icon: const Icon(Icons.chat_bubble_outline, size: 16),
-                      label: const Text('Ask'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return HoverInfo(
+      content: const HoverInfoPanel(
+        title: 'MediGraph AI Assistant',
+        subtitle:
+            'Ask questions by voice or text in English or Hindi. Every answer cites the exact report and page.',
+        badge: 'voice + proof',
+        badgeColor: AppColors.teal,
+        icon: Icons.auto_awesome_rounded,
+        rows: [
+          ('Voice', 'Saaras STT & Bulbul natural speech'),
+          ('Safety', 'No diagnoses — record-grounded only'),
         ],
       ),
-    ),
-  );
+      child: RaisedCard(
+        child: Row(
+          children: [
+            AiAvatar(
+              size: 76,
+              showHoverInfo: false,
+              onTap: () => context.push(AppRoutes.voice),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'MediGraph AI',
+                    style: AppTextStyles.cardTitle.copyWith(
+                      color: isDark ? AppColors.darkInk : AppColors.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Tap Speak to hear answers aloud from your records.',
+                    style: AppTextStyles.cardSubtitle.copyWith(
+                      color: isDark
+                          ? AppColors.darkMuted
+                          : AppColors.navInactive,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      FilledButton.tonalIcon(
+                        onPressed: () => context.push(AppRoutes.voice),
+                        icon: const Icon(Icons.mic_rounded, size: 18),
+                        label: const Text('Speak'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => context.go(AppRoutes.ask),
+                        icon: const Icon(Icons.chat_bubble_outline, size: 16),
+                        label: const Text('Ask'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _HomeAction {
@@ -555,7 +609,11 @@ class _RecentDocument extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             displayShortDate(document.date),
-            style: const TextStyle(color: AppColors.navInactive),
+            style: TextStyle(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? AppColors.darkMuted
+                  : AppColors.navInactive,
+            ),
           ),
         ],
       ),

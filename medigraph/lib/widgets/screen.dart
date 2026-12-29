@@ -113,22 +113,34 @@ class SectionTitle extends StatelessWidget {
   const SectionTitle(this.text, {super.key});
   final String text;
   @override
-  Widget build(BuildContext context) =>
-      Text(tr(context, text), style: AppTextStyles.section);
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Text(
+      tr(context, text),
+      style: AppTextStyles.section.copyWith(
+        color: isDark ? AppColors.darkInk : AppColors.ink,
+      ),
+    );
+  }
 }
 
 class SurfaceCard extends StatelessWidget {
   const SurfaceCard({super.key, required this.child});
   final Widget child;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(AppRadii.card),
-    ),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        border: isDark ? Border.all(color: AppColors.darkBorder) : null,
+      ),
+      child: child,
+    );
+  }
 }
 
 /// The raised surface used for Home's overlapping and summary cards.
@@ -137,19 +149,26 @@ class RaisedCard extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(AppSpacing.card),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(AppRadii.card),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x101B1440),
-          blurRadius: 16,
-          offset: Offset(0, 5),
-        ),
-      ],
-    ),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.card),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        border: isDark ? Border.all(color: AppColors.darkBorder) : null,
+        boxShadow: [
+          BoxShadow(
+            color: isDark
+                ? const Color(0x45000000)
+                : const Color(0x101B1440),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
 }

@@ -14,6 +14,12 @@ class DisplaySettingsCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final prefs = ref.watch(displayPreferencesProvider);
     final controller = ref.read(displayPreferencesProvider.notifier);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ink = isDark ? AppColors.darkInk : AppColors.ink;
+    final muted = isDark ? AppColors.darkMuted : AppColors.navInactive;
+    final previewBg = isDark
+        ? (prefs.highContrast ? AppColors.darkBackground : AppColors.darkSurfaceAlt)
+        : (prefs.highContrast ? Colors.white : AppColors.background);
 
     return SurfaceCard(
       child: Column(
@@ -25,12 +31,12 @@ class DisplaySettingsCard extends ConsumerWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: AppColors.violet.withValues(alpha: 0.12),
+                  color: AppColors.violet.withValues(alpha: isDark ? 0.25 : 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.text_fields_rounded,
-                  color: AppColors.violet,
+                  color: isDark ? const Color(0xFFB5A4FF) : AppColors.violet,
                 ),
               ),
               const SizedBox(width: 12),
@@ -40,11 +46,11 @@ class DisplaySettingsCard extends ConsumerWidget {
                   children: [
                     Text(
                       tr(context, 'Text & readability'),
-                      style: AppTextStyles.cardTitle,
+                      style: AppTextStyles.cardTitle.copyWith(color: ink),
                     ),
                     Text(
                       tr(context, 'Make reports and buttons easier to read'),
-                      style: AppTextStyles.cardSubtitle,
+                      style: AppTextStyles.cardSubtitle.copyWith(color: muted),
                     ),
                   ],
                 ),
@@ -56,11 +62,13 @@ class DisplaySettingsCard extends ConsumerWidget {
           Container(
             decoration: BoxDecoration(
               color: prefs.isSeniorMode
-                  ? AppColors.teal.withValues(alpha: 0.12)
-                  : AppColors.background,
+                  ? AppColors.teal.withValues(alpha: isDark ? 0.22 : 0.12)
+                  : previewBg,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: prefs.isSeniorMode ? AppColors.teal : AppColors.lilac,
+                color: prefs.isSeniorMode
+                    ? AppColors.teal
+                    : (isDark ? AppColors.darkBorder : AppColors.lilac),
                 width: prefs.isSeniorMode ? 1.8 : 1,
               ),
             ),
@@ -110,6 +118,20 @@ class DisplaySettingsCard extends ConsumerWidget {
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
+            title: Text(tr(context, 'Dark mode')),
+            subtitle: Text(
+              tr(context, 'Easier on the eyes in low light'),
+            ),
+            secondary: Icon(
+              prefs.darkMode
+                  ? Icons.dark_mode_rounded
+                  : Icons.light_mode_outlined,
+            ),
+            value: prefs.darkMode,
+            onChanged: controller.setDarkMode,
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
             title: Text(tr(context, 'Bold text')),
             subtitle: Text(
               tr(context, 'Thicker letters for easier scanning'),
@@ -131,10 +153,12 @@ class DisplaySettingsCard extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: prefs.highContrast ? Colors.white : AppColors.background,
+              color: previewBg,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: prefs.highContrast ? AppColors.violet : AppColors.lilac,
+                color: prefs.highContrast
+                    ? (isDark ? const Color(0xFF9B87FF) : AppColors.violet)
+                    : (isDark ? AppColors.darkBorder : AppColors.lilac),
                 width: prefs.highContrast ? 1.8 : 1,
               ),
             ),
@@ -146,9 +170,11 @@ class DisplaySettingsCard extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: prefs.highContrast
-                        ? const Color(0xFF3B1FC4)
-                        : AppColors.violet,
+                    color: isDark
+                        ? const Color(0xFFB5A4FF)
+                        : (prefs.highContrast
+                              ? const Color(0xFF3B1FC4)
+                              : AppColors.violet),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -159,9 +185,7 @@ class DisplaySettingsCard extends ConsumerWidget {
                     fontWeight: prefs.boldText
                         ? FontWeight.w800
                         : FontWeight.w600,
-                    color: prefs.highContrast
-                        ? const Color(0xFF0D0926)
-                        : AppColors.ink,
+                    color: ink,
                   ),
                 ),
                 Text(
@@ -171,9 +195,7 @@ class DisplaySettingsCard extends ConsumerWidget {
                     fontWeight: prefs.boldText
                         ? FontWeight.w600
                         : FontWeight.w400,
-                    color: prefs.highContrast
-                        ? const Color(0xFF1B1440)
-                        : AppColors.navInactive,
+                    color: muted,
                   ),
                 ),
               ],
@@ -181,7 +203,8 @@ class DisplaySettingsCard extends ConsumerWidget {
           ),
           if (prefs.textSize != TextSizeOption.normal ||
               prefs.boldText ||
-              prefs.highContrast) ...[
+              prefs.highContrast ||
+              prefs.darkMode) ...[
             const SizedBox(height: 6),
             Align(
               alignment: Alignment.centerRight,
@@ -207,7 +230,8 @@ Future<void> showDisplaySettingsSheet(BuildContext context) =>
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (context) => SafeArea(
-        child: Padding(
+        child: Container(
+          color: Theme.of(context).scaffoldBackgroundColor,
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
           child: SingleChildScrollView(
             child: Column(

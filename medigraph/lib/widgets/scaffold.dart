@@ -15,38 +15,48 @@ class AppScaffold extends StatelessWidget {
   final Widget? bottomNavigationBar;
   final bool pageStyle;
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Stack(
-      children: [
-        Positioned.fill(
-          child: IgnorePointer(
-            child: pageStyle
-                ? const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topRight,
-                        end: Alignment.bottomLeft,
-                        colors: [
-                          AppColors.background,
-                          Color(0xFFE0F5F3),
-                          AppColors.background,
-                        ],
-                        stops: [0, .58, 1],
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: pageStyle
+                  ? DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
+                          colors: isDark
+                              ? const [
+                                  AppColors.darkBackground,
+                                  Color(0xFF10242A),
+                                  AppColors.darkBackground,
+                                ]
+                              : const [
+                                  AppColors.background,
+                                  Color(0xFFE0F5F3),
+                                  AppColors.background,
+                                ],
+                          stops: const [0, .58, 1],
+                        ),
                       ),
-                    ),
-                  )
-                : const CustomPaint(painter: _BackgroundPainter()),
+                    )
+                  : CustomPaint(painter: _BackgroundPainter(isDark: isDark)),
+            ),
           ),
-        ),
-        SafeArea(child: body),
-      ],
-    ),
-    bottomNavigationBar: bottomNavigationBar,
-  );
+          SafeArea(child: body),
+        ],
+      ),
+      bottomNavigationBar: bottomNavigationBar,
+    );
+  }
 }
 
 class _BackgroundPainter extends CustomPainter {
-  const _BackgroundPainter();
+  const _BackgroundPainter({required this.isDark});
+  final bool isDark;
   @override
   void paint(Canvas canvas, Size size) {
     void glow(Offset center, double radius, Color color) {
@@ -60,17 +70,22 @@ class _BackgroundPainter extends CustomPainter {
     glow(
       Offset(size.width, size.height * .38),
       160,
-      AppColors.lilac.withValues(alpha: .23),
+      (isDark ? AppColors.violet : AppColors.lilac).withValues(
+        alpha: isDark ? .18 : .23,
+      ),
     );
     glow(
       Offset(0, size.height * .83),
       140,
-      AppColors.mint.withValues(alpha: .12),
+      (isDark ? AppColors.teal : AppColors.mint).withValues(
+        alpha: isDark ? .12 : .12,
+      ),
     );
   }
 
   @override
-  bool shouldRepaint(covariant _BackgroundPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _BackgroundPainter oldDelegate) =>
+      oldDelegate.isDark != isDark;
 }
 
 class HeroHeader extends StatelessWidget {
@@ -93,7 +108,11 @@ class HeroHeader extends StatelessWidget {
       bottom: Radius.circular(AppRadii.header),
     ),
     child: DecoratedBox(
-      decoration: const BoxDecoration(gradient: AppColors.headerGradient),
+      decoration: BoxDecoration(
+        gradient: Theme.of(context).brightness == Brightness.dark
+            ? AppColors.darkHeaderGradient
+            : AppColors.headerGradient,
+      ),
       child: Stack(
         children: [
           const Positioned.fill(

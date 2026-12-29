@@ -19,6 +19,7 @@ class SourceCitation extends ConsumerWidget {
         .value
         ?.where((d) => d.id == fact.docId)
         .firstOrNull;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return HoverInfo(
       content: FactHoverDetails(
         fact: fact,
@@ -26,7 +27,7 @@ class SourceCitation extends ConsumerWidget {
       ),
       child: Card(
         margin: const EdgeInsets.only(top: 8),
-        color: AppColors.background,
+        color: isDark ? AppColors.darkSurfaceAlt : AppColors.background,
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadii.input),
           onTap: onOpen,
@@ -37,20 +38,26 @@ class SourceCitation extends ConsumerWidget {
               children: [
                 Text(
                   doc?.title ?? 'Source document',
-                  style: AppTextStyles.cardTitle,
+                  style: AppTextStyles.cardTitle.copyWith(
+                    color: isDark ? AppColors.darkInk : AppColors.ink,
+                  ),
                 ),
                 Text(
                   '${displayDate(doc?.date ?? fact.date)} · Page ${fact.page}',
-                  style: AppTextStyles.cardSubtitle,
+                  style: AppTextStyles.cardSubtitle.copyWith(
+                    color: isDark ? AppColors.darkMuted : AppColors.navInactive,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Extracted value: ${fact.name} — ${fact.value} ${fact.unit}',
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Open source →',
-                  style: TextStyle(color: AppColors.violet),
+                  style: TextStyle(
+                    color: isDark ? const Color(0xFFB5A4FF) : AppColors.violet,
+                  ),
                 ),
               ],
             ),

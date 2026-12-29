@@ -15,6 +15,7 @@ They have not been applied to a hosted project.
 | `20261227120500_workspace_ownership_rls_storage.sql` | Workspace ownership, RLS policies, and private storage bucket |
 | `20261229120000_document_text.sql` | Adds `parsed_text` column on `documents` for full-text RAG |
 | `20261229130000_chat_messages.sql` | Persistent `chat_messages` table (service role only) |
+| `20261229150000_profile_health_details.sql` | Adds `age`, `gender`, `height_cm`, `weight_kg`, `blood_group`, `allergies`, `conditions` to `profile_details` |
 
 `seed.sql` contains fictional development rows and can be run repeatedly.
 It contains no original medical files.

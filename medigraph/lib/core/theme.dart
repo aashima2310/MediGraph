@@ -16,10 +16,23 @@ abstract final class AppColors {
   static const highlight = Color(0xFFFFE45C);
   static const danger = Color(0xFFB4233F);
 
+  static const darkBackground = Color(0xFF0E0B1F);
+  static const darkSurface = Color(0xFF1A1533);
+  static const darkSurfaceAlt = Color(0xFF231D45);
+  static const darkBorder = Color(0xFF39306A);
+  static const darkInk = Color(0xFFF5F3FF);
+  static const darkMuted = Color(0xFFBDB6E2);
+
   static const headerGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [Color(0xFF3B1FC4), violet, Color(0xFF8B5CF6)],
+    stops: [0, .55, 1],
+  );
+  static const darkHeaderGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF1C104A), Color(0xFF34208F), Color(0xFF5134C9)],
     stops: [0, .55, 1],
   );
   static const welcomeGradient = LinearGradient(
@@ -112,24 +125,40 @@ abstract final class AppTheme {
   }
 
   static ThemeData forPreferences(DisplayPreferences prefs) {
-    final ink = prefs.highContrast ? const Color(0xFF0D0926) : AppColors.ink;
-    final mutedBorder = prefs.highContrast ? AppColors.violet : AppColors.lilac;
+    final isDark = prefs.darkMode;
+    final ink = isDark
+        ? (prefs.highContrast ? Colors.white : AppColors.darkInk)
+        : (prefs.highContrast ? const Color(0xFF0D0926) : AppColors.ink);
+    final surface = isDark
+        ? (prefs.highContrast ? const Color(0xFF141029) : AppColors.darkSurface)
+        : Colors.white;
+    final scaffoldBg = isDark
+        ? (prefs.highContrast ? const Color(0xFF070514) : AppColors.darkBackground)
+        : (prefs.highContrast ? Colors.white : AppColors.background);
+    final mutedBorder = isDark
+        ? (prefs.highContrast ? const Color(0xFF8B7BFF) : AppColors.darkBorder)
+        : (prefs.highContrast ? AppColors.violet : AppColors.lilac);
     final borderWidth = prefs.highContrast ? 1.8 : 1.0;
 
     final base = ThemeData(
       useMaterial3: true,
+      brightness: isDark ? Brightness.dark : Brightness.light,
       colorScheme: ColorScheme.fromSeed(
+        brightness: isDark ? Brightness.dark : Brightness.light,
         seedColor: AppColors.violet,
-        primary: prefs.highContrast ? const Color(0xFF3B1FC4) : AppColors.violet,
-        secondary: prefs.highContrast ? const Color(0xFF0F766E) : AppColors.teal,
-        surface: Colors.white,
-        error: AppColors.danger,
+        primary: isDark
+            ? const Color(0xFF9B87FF)
+            : (prefs.highContrast ? const Color(0xFF3B1FC4) : AppColors.violet),
+        secondary: isDark
+            ? const Color(0xFF2DD4BF)
+            : (prefs.highContrast ? const Color(0xFF0F766E) : AppColors.teal),
+        surface: surface,
+        onSurface: ink,
+        error: isDark ? const Color(0xFFFF7A96) : AppColors.danger,
       ),
       fontFamily: 'Outfit',
       fontFamilyFallback: const ['NotoSansDevanagari'],
-      scaffoldBackgroundColor: prefs.highContrast
-          ? const Color(0xFFFFFFFF)
-          : AppColors.background,
+      scaffoldBackgroundColor: scaffoldBg,
     );
 
     final applied = base.textTheme.apply(bodyColor: ink, displayColor: ink);
@@ -154,16 +183,19 @@ abstract final class AppTheme {
     return base.copyWith(
       textTheme: textTheme,
       cardTheme: CardThemeData(
+        color: surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.card),
-          side: prefs.highContrast
-              ? const BorderSide(color: AppColors.violet, width: 1.4)
+          side: prefs.highContrast || isDark
+              ? BorderSide(color: mutedBorder, width: prefs.highContrast ? 1.5 : 1.0)
               : BorderSide.none,
         ),
       ),
+      dialogTheme: DialogThemeData(backgroundColor: surface),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
+        fillColor: surface,
+        labelStyle: TextStyle(color: isDark ? AppColors.darkMuted : AppColors.navInactive),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.input),
           borderSide: BorderSide(color: mutedBorder, width: borderWidth),
@@ -174,7 +206,10 @@ abstract final class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.input),
-          borderSide: const BorderSide(color: AppColors.violet, width: 2.2),
+          borderSide: BorderSide(
+            color: isDark ? const Color(0xFF9B87FF) : AppColors.violet,
+            width: 2.2,
+          ),
         ),
         contentPadding: const EdgeInsets.all(16),
       ),

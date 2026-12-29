@@ -169,115 +169,127 @@ class HoverInfoPanel extends StatelessWidget {
   final String? footer;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: AppColors.lilac),
-      boxShadow: [
-        BoxShadow(
-          color: AppColors.ink.withValues(alpha: 0.14),
-          blurRadius: 18,
-          offset: const Offset(0, 8),
-        ),
-      ],
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 16, color: badgeColor),
-              const SizedBox(width: 6),
-            ],
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.ink,
-                ),
-              ),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final ink = isDark ? AppColors.darkInk : AppColors.ink;
+    final muted = isDark ? AppColors.darkMuted : AppColors.navInactive;
+    final border = isDark ? AppColors.darkBorder : AppColors.lilac;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: border),
+        boxShadow: [
+          BoxShadow(
+            color: (isDark ? Colors.black : AppColors.ink).withValues(
+              alpha: isDark ? 0.45 : 0.14,
             ),
-            if (badge != null && badge!.isNotEmpty) ...[
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: badgeColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  badge!,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: badgeColor,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-        if (subtitle != null && subtitle!.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            subtitle!,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.navInactive,
-              height: 1.3,
-            ),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
           ),
         ],
-        if (rows.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          for (final (label, value) in rows)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 3),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '$label: ',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.navInactive,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 16, color: badgeColor),
+                const SizedBox(width: 6),
+              ],
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: ink,
+                  ),
+                ),
+              ),
+              if (badge != null && badge!.isNotEmpty) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: badgeColor.withValues(alpha: isDark ? 0.22 : 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    badge!,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: badgeColor,
                     ),
                   ),
-                  Expanded(
-                    child: Text(
-                      value,
-                      style: const TextStyle(
+                ),
+              ],
+            ],
+          ),
+          if (subtitle != null && subtitle!.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              subtitle!,
+              style: TextStyle(
+                fontSize: 12,
+                color: muted,
+                height: 1.3,
+              ),
+            ),
+          ],
+          if (rows.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            for (final (label, value) in rows)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$label: ',
+                      style: TextStyle(
                         fontSize: 11.5,
-                        color: AppColors.ink,
+                        fontWeight: FontWeight.w600,
+                        color: muted,
                       ),
                     ),
-                  ),
-                ],
+                    Expanded(
+                      child: Text(
+                        value,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: ink,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          if (footer != null && footer!.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              footer!,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: isDark ? const Color(0xFFB5A4FF) : AppColors.violet,
               ),
             ),
+          ],
         ],
-        if (footer != null && footer!.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Text(
-            footer!,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: AppColors.violet,
-            ),
-          ),
-        ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 /// Builds a rich [HoverInfoPanel] describing a [MedicalFact].

@@ -181,8 +181,19 @@ def split_visit_prep(text: str) -> tuple[str, list[str]]:
     return summary or raw.strip(" \n*#"), questions
 
 
-def generate_visit_prep(facts: list[dict], conflicts: list[dict]) -> str:
-    payload = json.dumps({"records": facts, "flagged_conflicts": conflicts}, indent=2)
+def generate_visit_prep(
+    facts: list[dict],
+    conflicts: list[dict],
+    profile_details: dict | None = None,
+) -> str:
+    payload = json.dumps(
+        {
+            "patient_profile": profile_details or {},
+            "records": facts,
+            "flagged_conflicts": conflicts,
+        },
+        indent=2,
+    )
 
     system_instructions = (
         "You are MediGraph, a healthcare coordination assistant preparing a patient for a doctor visit. "

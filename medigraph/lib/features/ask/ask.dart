@@ -12,6 +12,7 @@ import '../../data/medical_repository.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../widgets/ai_avatar.dart';
+import '../../widgets/chat_actions.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/header_art.dart';
 import '../../widgets/screen.dart';
@@ -55,6 +56,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       String question,
       String answer,
       List<MedicalFact> sources,
+      List<Json> actions,
       bool refused,
       String? audioUrl,
     })
@@ -95,6 +97,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 sources: MedicalFact.listFromJson(
                   t['sources'] as List? ?? [],
                 ).where((fact) => fact.profileId == profileId).toList(),
+                actions: const <Json>[],
                 refused: t['intent'] == 'medical_advice_refusal',
                 audioUrl: null,
               ),
@@ -129,6 +132,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             answer:
                 'MediGraph cannot diagnose conditions or recommend medicines. Please discuss medical questions with a qualified clinician.',
             sources: <MedicalFact>[],
+            actions: const <Json>[],
             refused: true,
             audioUrl: null,
           )),
@@ -152,6 +156,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         final sources = MedicalFact.listFromJson(
           result['sources'] as List? ?? [],
         ).where((fact) => fact.profileId == profileId).toList();
+        final actions = [
+          for (final item in (result['actions'] as List? ?? []))
+            if (item is Map) Map<String, dynamic>.from(item),
+        ];
         if (!mounted) return;
         setState(
           () => _messages.add((
@@ -162,6 +170,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ? result['answer'] as String
                 : 'No matching records are available.',
             sources: sources,
+            actions: actions,
             refused: result['intent'] == 'medical_advice_refusal',
             audioUrl: result['audio_url'] as String?,
           )),
@@ -221,7 +230,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     back: !widget.embedded,
     scrollController: _scroll,
     footer: Material(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
         child: Row(
@@ -276,6 +285,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         for (final q in [
           'Show my hemoglobin result',
           'Show my vitamin D result',
+          'Find a pharmacy near me',
+          'Book doctor appointment tomorrow at 10 AM',
         ])
           OutlinedButton(
             onPressed: _busy
@@ -312,9 +323,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               Text(
                 tr(context, m.answer),
                 style: TextStyle(
-                  color: m.refused ? AppColors.danger : AppColors.ink,
+                  color: m.refused
+                      ? Theme.of(context).colorScheme.error
+                      : Theme.of(context).colorScheme.onSurface,
                 ),
               ),
+              if (m.actions.isNotEmpty)
+                ChatActionsView(
+                  profileId: ref.read(selectedProfileProvider),
+                  actions: m.actions,
+                ),
               for (final f in m.sources)
                 SourceCitation(fact: f, onOpen: () => openSource(context, f)),
               if (m.audioUrl != null)

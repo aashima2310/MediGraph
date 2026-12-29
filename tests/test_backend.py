@@ -1,6 +1,11 @@
 import unittest
 from unittest.mock import patch
 
+from src.care_finder import (
+    _fallback_appointment,
+    _fallback_nearby_links,
+    build_maps_url,
+)
 from src.insights import compare_test, detect_conflicts, split_visit_prep
 from src.naming import label_documents, readable, test_keys
 from src.qa_voice import clean_for_tts, select_cited_sources
@@ -209,6 +214,65 @@ class ApiTests(unittest.TestCase):
             sync_res = client.post("/graph/sync/p1")
             self.assertEqual(sync_res.status_code, 200)
             self.assertEqual(sync_res.json()["status"], "skipped")
+
+    def test_care_finder_maps_links_and_appointment_fallback(self):
+        import datetime as dt
+
+        url = build_maps_url("cardiologist clinic", "Indore")
+        self.assertIn("google.com/maps/search/?api=1&query=", url)
+        self.assertIn("Indore", url)
+
+        loc, links = _fallback_nearby_links("Find a pharmacy near Indore")
+        self.assertEqual(loc, "Indore")
+        self.assertEqual(links[0]["type"], "maps_link")
+        self.assertEqual(links[0]["category"], "pharmacy")
+        self.assertIn("google.com/maps/search", links[0]["url"])
+
+        appt = _fallback_appointment(
+            "Book appointment with Dr. Sharma tomorrow at 10:30 AM",
+            today=dt.date(2026, 12, 29),
+        )
+        self.assertEqual(appt["type"], "appointment")
+        self.assertEqual(appt["date"], "2026-12-30")
+        self.assertEqual(appt["time"], "10:30 AM")
+        self.assertIn("Dr. Sharma", appt["title"])
+        self.assertIn("google.com/maps/search", appt["maps_url"])
+
+    def test_qa_ask_returns_nearby_actions(self):
+        from fastapi.testclient import TestClient
+        import src.api as api
+
+        client = TestClient(api.app)
+        fake_res = {
+            "query": "Find a medical store near me",
+            "intent": "find_nearby_care",
+            "answer_en": "Here are nearby medical stores.",
+            "answer_translated": "Here are nearby medical stores.",
+            "sources": [],
+            "actions": [
+                {
+                    "type": "maps_link",
+                    "title": "Nearby Pharmacy",
+                    "subtitle": "Open live results near you",
+                    "category": "pharmacy",
+                    "url": "https://www.google.com/maps/search/?api=1&query=pharmacy+near+me",
+                }
+            ],
+            "audio_path": None,
+        }
+        with (
+            patch.object(api, "get_supabase", return_value=None),
+            patch.object(api, "run_qa_pipeline", return_value=fake_res),
+        ):
+            r = client.post(
+                "/qa/ask",
+                json={"text": "Find a medical store near me", "language": "en", "profile_id": "p1"},
+            )
+            self.assertEqual(r.status_code, 200)
+            data = r.json()
+            self.assertEqual(data["intent"], "find_nearby_care")
+            self.assertEqual(len(data["actions"]), 1)
+            self.assertIn("google.com/maps/search", data["actions"][0]["url"])
 
 
 if __name__ == "__main__":

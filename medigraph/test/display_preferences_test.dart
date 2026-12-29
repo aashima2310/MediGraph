@@ -13,9 +13,13 @@ void main() {
     expect(container.read(displayPreferencesProvider).textScale, 1.0);
     expect(container.read(displayPreferencesProvider).isSeniorMode, isFalse);
 
+    notifier.setDarkMode(true);
+    expect(container.read(displayPreferencesProvider).darkMode, isTrue);
+
     notifier.setSeniorMode(true);
     final senior = container.read(displayPreferencesProvider);
     expect(senior.isSeniorMode, isTrue);
+    expect(senior.darkMode, isTrue);
     expect(senior.textSize, TextSizeOption.extraLarge);
     expect(senior.boldText, isTrue);
     expect(senior.highContrast, isTrue);
@@ -25,6 +29,7 @@ void main() {
     expect(reset.textSize, TextSizeOption.normal);
     expect(reset.boldText, isFalse);
     expect(reset.highContrast, isFalse);
+    expect(reset.darkMode, isFalse);
   });
 
   testWidgets('DisplaySettingsCard updates text size and bold switches', (

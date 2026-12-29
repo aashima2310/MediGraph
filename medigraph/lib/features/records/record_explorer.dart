@@ -98,7 +98,7 @@ class RecordGraphScreen extends ConsumerWidget {
       icon: Icons.account_tree_outlined,
       back: true,
       children: [
-        if (effectiveGraphBaseUrl().isNotEmpty)
+        if (effectiveGraphBaseUrl().isNotEmpty && id.isNotEmpty)
           ref
               .watch(graphApiProvider(id))
               .when(

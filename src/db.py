@@ -403,6 +403,35 @@ def get_profile_name(profile_id: str) -> str:
     return str(rows[0].get("name") or profile_id) if rows else profile_id
 
 
+def get_profile_details(profile_id: str) -> dict:
+    """Return compact health basics for AI context (empty dict if unavailable)."""
+    tbl = _table("profile_details")
+    if tbl is None or not is_uuid(profile_id):
+        return {}
+    try:
+        res = tbl.select("*").eq("profile_id", profile_id).limit(1).execute()
+        rows = res.data or []
+        if not rows:
+            return {}
+        row = rows[0]
+        return {
+            k: row[k]
+            for k in (
+                "age",
+                "gender",
+                "height_cm",
+                "weight_kg",
+                "blood_group",
+                "allergies",
+                "conditions",
+            )
+            if row.get(k) not in (None, "")
+        }
+    except Exception as exc:
+        print(f"[db] profile_details read skipped: {exc}")
+        return {}
+
+
 def get_documents(profile_id: str) -> list[dict]:
     """All documents of a profile in upload order."""
     tbl = _table("documents")

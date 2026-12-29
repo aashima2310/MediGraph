@@ -16,6 +16,7 @@ from src.db import (
     get_chat,
     get_documents,
     get_facts,
+    get_profile_details,
     get_profile_name,
     get_reminders,
     get_supabase,
@@ -312,6 +313,7 @@ async def ask_question(request: Request):
     facts = await run_in_threadpool(get_facts, profile_id)
     reminders = await run_in_threadpool(get_reminders, profile_id)
     documents = await run_in_threadpool(get_documents, profile_id)
+    profile_details = await run_in_threadpool(get_profile_details, profile_id)
     history = []
     for turn in await run_in_threadpool(get_chat, profile_id, 4):
         history.append({"role": "user", "content": turn["question"]})
@@ -332,10 +334,30 @@ async def ask_question(request: Request):
             chat_history=history,
             documents=documents,
             profile_id=profile_id,
+            profile_details=profile_details,
         )
 
         transcript = res.get("query") or user_text or ""
         answer_text = res.get("answer_translated") or res.get("answer_en") or ""
+
+        actions = res.get("actions") or []
+        if res.get("intent") == "book_appointment" and actions:
+            appt = actions[0]
+            if appt.get("title") and appt.get("date"):
+                try:
+                    await run_in_threadpool(
+                        save_reminders,
+                        profile_id,
+                        [
+                            {
+                                "title": appt["title"],
+                                "description": appt.get("description") or "",
+                                "reminder_date": appt["date"],
+                            }
+                        ],
+                    )
+                except Exception as exc:
+                    print(f"[api] appointment reminder not saved: {exc}")
 
         if transcript and answer_text:
             await run_in_threadpool(save_chat, profile_id, {
@@ -355,6 +377,7 @@ async def ask_question(request: Request):
             "answer": answer_text,
             "transcript": transcript,
             "sources": res.get("sources") or [],
+            "actions": actions,
             "audio_url": audio_url,
             "intent": res.get("intent"),
         }
@@ -428,10 +451,12 @@ def visit_prep(profile_id: str, request: Request):
         summary, questions = "No records available for this profile yet.", []
     else:
         labels = label_documents(get_documents(profile_id))
+        profile_details = get_profile_details(profile_id)
         tag = lambda doc_id: labels.get(doc_id, {}).get("tag", doc_id)
         text = generate_visit_prep(
             [{**f, "doc_id": tag(f["doc_id"])} for f in facts],
             [{**c, "involved_docs": [tag(d) for d in c["involved_docs"]]} for c in conflicts],
+            profile_details=profile_details,
         )
         text = readable(text, labels)
         summary, questions = split_visit_prep(text)

@@ -15,11 +15,13 @@ class DisplayPreferences {
     this.textSize = TextSizeOption.normal,
     this.boldText = false,
     this.highContrast = false,
+    this.darkMode = false,
   });
 
   final TextSizeOption textSize;
   final bool boldText;
   final bool highContrast;
+  final bool darkMode;
 
   double get textScale => textSize.scale;
 
@@ -30,10 +32,12 @@ class DisplayPreferences {
     TextSizeOption? textSize,
     bool? boldText,
     bool? highContrast,
+    bool? darkMode,
   }) => DisplayPreferences(
     textSize: textSize ?? this.textSize,
     boldText: boldText ?? this.boldText,
     highContrast: highContrast ?? this.highContrast,
+    darkMode: darkMode ?? this.darkMode,
   );
 }
 
@@ -53,15 +57,19 @@ class DisplayPreferencesController extends Notifier<DisplayPreferences> {
     state = state.copyWith(highContrast: enabled);
   }
 
+  void setDarkMode(bool enabled) {
+    state = state.copyWith(darkMode: enabled);
+  }
+
   void setSeniorMode(bool enabled) {
     if (enabled) {
-      state = const DisplayPreferences(
+      state = state.copyWith(
         textSize: TextSizeOption.extraLarge,
         boldText: true,
         highContrast: true,
       );
     } else {
-      state = const DisplayPreferences();
+      state = DisplayPreferences(darkMode: state.darkMode);
     }
   }
 

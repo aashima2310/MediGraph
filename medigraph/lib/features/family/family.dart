@@ -545,44 +545,197 @@ class _DetailsEditorState extends State<_DetailsEditor> {
     text: widget.details.emergencyPhone,
   );
   late final _notes = TextEditingController(text: widget.details.notes);
+  late final _age = TextEditingController(
+    text: widget.details.age?.toString() ?? '',
+  );
+  late final _heightCm = TextEditingController(
+    text: widget.details.heightCm?.toString() ?? '',
+  );
+  late final _weightKg = TextEditingController(
+    text: widget.details.weightKg?.toString() ?? '',
+  );
+  late final _allergies = TextEditingController(text: widget.details.allergies);
+  late final _conditions = TextEditingController(
+    text: widget.details.conditions,
+  );
+  late String _gender = widget.details.gender;
+  late String _bloodGroup = widget.details.bloodGroup;
+
   @override
   void dispose() {
-    for (final c in [_provider, _policy, _contact, _phone, _notes]) {
+    for (final c in [
+      _provider,
+      _policy,
+      _contact,
+      _phone,
+      _notes,
+      _age,
+      _heightCm,
+      _weightKg,
+      _allergies,
+      _conditions,
+    ]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (widget.insurance) ...[
-        AppInput(label: 'Insurance provider', controller: _provider),
-        const SizedBox(height: 12),
-        AppInput(label: 'Policy number', controller: _policy),
-      ] else ...[
-        AppInput(label: 'Emergency contact', controller: _contact),
-        const SizedBox(height: 12),
-        AppInput(label: 'Contact phone', controller: _phone),
-        const SizedBox(height: 12),
-        AppInput(label: 'Notes', controller: _notes, maxLines: 3),
-      ],
-      const SizedBox(height: 12),
-      PrimaryButton(
-        label: 'Save',
-        onPressed: () => widget.onSave(
-          ProfileDetails(
-            insuranceProvider: _provider.text.trim(),
-            insuranceId: _policy.text.trim(),
-            emergencyContact: _contact.text.trim(),
-            emergencyPhone: _phone.text.trim(),
-            notes: _notes.text.trim(),
-          ),
-        ),
-      ),
-    ],
+  ProfileDetails _currentDetails() => ProfileDetails(
+    insuranceProvider: _provider.text.trim(),
+    insuranceId: _policy.text.trim(),
+    emergencyContact: _contact.text.trim(),
+    emergencyPhone: _phone.text.trim(),
+    notes: _notes.text.trim(),
+    age: int.tryParse(_age.text.trim()),
+    gender: _gender,
+    heightCm: double.tryParse(_heightCm.text.trim()),
+    weightKg: double.tryParse(_weightKg.text.trim()),
+    bloodGroup: _bloodGroup,
+    allergies: _allergies.text.trim(),
+    conditions: _conditions.text.trim(),
   );
+
+  @override
+  Widget build(BuildContext context) {
+    final bmi = _currentDetails().bmi;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.insurance) ...[
+          AppInput(label: 'Insurance provider', controller: _provider),
+          const SizedBox(height: 12),
+          AppInput(label: 'Policy number', controller: _policy),
+        ] else ...[
+          SurfaceCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  tr(context, 'Basic health details (optional)'),
+                  style: AppTextStyles.cardTitle,
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppInput(
+                        label: 'Age',
+                        controller: _age,
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _gender.isEmpty ? null : _gender,
+                        decoration: InputDecoration(
+                          labelText: tr(context, 'Gender'),
+                        ),
+                        items: [
+                          for (final g in const [
+                            'Female',
+                            'Male',
+                            'Other',
+                            'Prefer not to say',
+                          ])
+                            DropdownMenuItem(
+                              value: g,
+                              child: Text(tr(context, g)),
+                            ),
+                        ],
+                        onChanged: (v) => setState(() => _gender = v ?? ''),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppInput(
+                        label: 'Height (cm)',
+                        controller: _heightCm,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: AppInput(
+                        label: 'Weight (kg)',
+                        controller: _weightKg,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                  ],
+                ),
+                if (bmi != null) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Chip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text('BMI: $bmi (${_currentDetails().bmiLabel})'),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: _bloodGroup.isEmpty ? null : _bloodGroup,
+                  decoration: InputDecoration(
+                    labelText: tr(context, 'Blood group'),
+                  ),
+                  items: [
+                    for (final bg in const [
+                      'A+',
+                      'A-',
+                      'B+',
+                      'B-',
+                      'AB+',
+                      'AB-',
+                      'O+',
+                      'O-',
+                    ])
+                      DropdownMenuItem(value: bg, child: Text(bg)),
+                  ],
+                  onChanged: (v) => setState(() => _bloodGroup = v ?? ''),
+                ),
+                const SizedBox(height: 10),
+                AppInput(
+                  label: 'Allergies (optional)',
+                  hint: 'e.g. Penicillin, Dust',
+                  controller: _allergies,
+                ),
+                const SizedBox(height: 10),
+                AppInput(
+                  label: 'Existing conditions (optional)',
+                  hint: 'e.g. Diabetes, Thyroid, BP',
+                  controller: _conditions,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          AppInput(label: 'Emergency contact', controller: _contact),
+          const SizedBox(height: 12),
+          AppInput(label: 'Contact phone', controller: _phone),
+          const SizedBox(height: 12),
+          AppInput(label: 'Notes', controller: _notes, maxLines: 3),
+        ],
+        const SizedBox(height: 12),
+        PrimaryButton(
+          label: 'Save',
+          onPressed: () => widget.onSave(_currentDetails()),
+        ),
+      ],
+    );
+  }
 }
 
 class SettingsScreen extends ConsumerWidget {
