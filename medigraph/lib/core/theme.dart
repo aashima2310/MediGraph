@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'display_preferences.dart';
+
 abstract final class AppColors {
   static const ink = Color(0xFF1B1440);
   static const violet = Color(0xFF5B3DF5);
@@ -84,39 +86,95 @@ abstract final class AppTextStyles {
 }
 
 abstract final class AppTheme {
-  static ThemeData get light {
+  static ThemeData get light => forPreferences(const DisplayPreferences());
+
+  static FontWeight _boostWeight(FontWeight? weight, bool boldText) {
+    final current = weight ?? FontWeight.w400;
+    if (!boldText) return current;
+    return switch (current.value) {
+      <= 400 => FontWeight.w600,
+      500 => FontWeight.w700,
+      600 => FontWeight.w700,
+      _ => FontWeight.w800,
+    };
+  }
+
+  static TextStyle? _styleWithPrefs(
+    TextStyle? style, {
+    required bool boldText,
+    required Color inkColor,
+  }) {
+    if (style == null) return null;
+    return style.copyWith(
+      fontWeight: _boostWeight(style.fontWeight, boldText),
+      color: inkColor,
+    );
+  }
+
+  static ThemeData forPreferences(DisplayPreferences prefs) {
+    final ink = prefs.highContrast ? const Color(0xFF0D0926) : AppColors.ink;
+    final mutedBorder = prefs.highContrast ? AppColors.violet : AppColors.lilac;
+    final borderWidth = prefs.highContrast ? 1.8 : 1.0;
+
     final base = ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.violet,
-        primary: AppColors.violet,
-        secondary: AppColors.teal,
+        primary: prefs.highContrast ? const Color(0xFF3B1FC4) : AppColors.violet,
+        secondary: prefs.highContrast ? const Color(0xFF0F766E) : AppColors.teal,
         surface: Colors.white,
         error: AppColors.danger,
       ),
       fontFamily: 'Outfit',
       fontFamilyFallback: const ['NotoSansDevanagari'],
-      scaffoldBackgroundColor: AppColors.background,
+      scaffoldBackgroundColor: prefs.highContrast
+          ? const Color(0xFFFFFFFF)
+          : AppColors.background,
     );
+
+    final applied = base.textTheme.apply(bodyColor: ink, displayColor: ink);
+    final textTheme = applied.copyWith(
+      displayLarge: _styleWithPrefs(applied.displayLarge, boldText: prefs.boldText, inkColor: ink),
+      displayMedium: _styleWithPrefs(applied.displayMedium, boldText: prefs.boldText, inkColor: ink),
+      displaySmall: _styleWithPrefs(applied.displaySmall, boldText: prefs.boldText, inkColor: ink),
+      headlineLarge: _styleWithPrefs(applied.headlineLarge, boldText: prefs.boldText, inkColor: ink),
+      headlineMedium: _styleWithPrefs(applied.headlineMedium, boldText: prefs.boldText, inkColor: ink),
+      headlineSmall: _styleWithPrefs(applied.headlineSmall, boldText: prefs.boldText, inkColor: ink),
+      titleLarge: _styleWithPrefs(applied.titleLarge, boldText: prefs.boldText, inkColor: ink),
+      titleMedium: _styleWithPrefs(applied.titleMedium, boldText: prefs.boldText, inkColor: ink),
+      titleSmall: _styleWithPrefs(applied.titleSmall, boldText: prefs.boldText, inkColor: ink),
+      bodyLarge: _styleWithPrefs(applied.bodyLarge, boldText: prefs.boldText, inkColor: ink),
+      bodyMedium: _styleWithPrefs(applied.bodyMedium, boldText: prefs.boldText, inkColor: ink),
+      bodySmall: _styleWithPrefs(applied.bodySmall, boldText: prefs.boldText, inkColor: ink),
+      labelLarge: _styleWithPrefs(applied.labelLarge, boldText: prefs.boldText, inkColor: ink),
+      labelMedium: _styleWithPrefs(applied.labelMedium, boldText: prefs.boldText, inkColor: ink),
+      labelSmall: _styleWithPrefs(applied.labelSmall, boldText: prefs.boldText, inkColor: ink),
+    );
+
     return base.copyWith(
-      textTheme: base.textTheme.apply(
-        bodyColor: AppColors.ink,
-        displayColor: AppColors.ink,
+      textTheme: textTheme,
+      cardTheme: CardThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.card),
+          side: prefs.highContrast
+              ? const BorderSide(color: AppColors.violet, width: 1.4)
+              : BorderSide.none,
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.input),
-          borderSide: const BorderSide(color: AppColors.lilac),
+          borderSide: BorderSide(color: mutedBorder, width: borderWidth),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.input),
-          borderSide: const BorderSide(color: AppColors.lilac),
+          borderSide: BorderSide(color: mutedBorder, width: borderWidth),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.input),
-          borderSide: const BorderSide(color: AppColors.violet, width: 2),
+          borderSide: const BorderSide(color: AppColors.violet, width: 2.2),
         ),
         contentPadding: const EdgeInsets.all(16),
       ),

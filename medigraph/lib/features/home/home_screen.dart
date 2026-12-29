@@ -10,6 +10,7 @@ import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../data/workspace.dart';
 import '../../widgets/ai_avatar.dart';
+import '../../widgets/display_settings_card.dart';
 import '../../widgets/hover_info.dart';
 import '../../widgets/scaffold.dart';
 import '../../widgets/screen.dart';
@@ -210,6 +211,24 @@ class _HomeHeader extends StatelessWidget {
                           fontSize: 30,
                           height: 1.15,
                           fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    HoverInfo(
+                      content: const HoverInfoPanel(
+                        title: 'Text & Readability',
+                        subtitle:
+                            'Switch to larger text, bold letters, high contrast, or 1-tap Senior-Friendly Mode.',
+                        badge: 'accessibility',
+                        badgeColor: AppColors.teal,
+                        icon: Icons.text_fields_rounded,
+                      ),
+                      child: IconButton(
+                        tooltip: tr(context, 'Text & readability'),
+                        onPressed: () => showDisplaySettingsSheet(context),
+                        icon: const Icon(
+                          Icons.text_fields_rounded,
+                          color: Colors.white,
                         ),
                       ),
                     ),

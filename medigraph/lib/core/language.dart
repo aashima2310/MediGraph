@@ -183,4 +183,20 @@ const _hindi = <String, String>{
   'Check your connection and try again':
       'अपना कनेक्शन जाँचें और फिर कोशिश करें',
   'Your document could not be uploaded': 'आपका दस्तावेज़ अपलोड नहीं हो सका',
+  'Text & readability': 'टेक्स्ट और पठनीयता',
+  'Make reports and buttons easier to read':
+      'रिपोर्ट और बटन पढ़ना आसान बनाएँ',
+  'Senior-Friendly Mode': 'वरिष्ठ-अनुकूल मोड',
+  'Extra large text, bold letters, and stronger contrast':
+      'अधिक बड़ा टेक्स्ट, मोटे अक्षर और स्पष्ट कंट्रास्ट',
+  'Text size': 'टेक्स्ट का आकार',
+  'Standard': 'सामान्य',
+  'Large': 'बड़ा',
+  'Extra large': 'बहुत बड़ा',
+  'Bold text': 'मोटा टेक्स्ट',
+  'Thicker letters for easier scanning': 'आसानी से पढ़ने के लिए मोटे अक्षर',
+  'High contrast': 'उच्च कंट्रास्ट',
+  'Darker text and clearer card borders': 'गहरा टेक्स्ट और स्पष्ट कार्ड बॉर्डर',
+  'Preview': 'पूर्वावलोकन',
+  'Reset to standard': 'सामान्य पर रीसेट करें',
 };

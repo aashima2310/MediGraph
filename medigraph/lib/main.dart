@@ -13,6 +13,7 @@ import 'core/router.dart';
 import 'core/theme.dart';
 import 'core/language.dart';
 import 'core/config.dart';
+import 'core/display_preferences.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,10 +33,11 @@ class MediGraphApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final displayPrefs = ref.watch(displayPreferencesProvider);
     return MaterialApp.router(
       title: 'MediGraph',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
+      theme: AppTheme.forPreferences(displayPrefs),
       locale: ref.watch(languageProvider),
       supportedLocales: const [Locale('en'), Locale('hi')],
       localizationsDelegates: const [
@@ -43,6 +45,13 @@ class MediGraphApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(displayPrefs.textScale),
+          boldText: displayPrefs.boldText,
+        ),
+        child: child ?? const SizedBox.shrink(),
+      ),
       routerConfig: ref.watch(routerProvider),
     );
   }

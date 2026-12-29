@@ -11,6 +11,7 @@ import '../../data/models.dart';
 import '../../data/claim_checklist.dart';
 import '../../data/workspace.dart';
 import '../../widgets/controls.dart';
+import '../../widgets/display_settings_card.dart';
 import '../../widgets/language_selector.dart';
 import '../../widgets/screen.dart';
 import '../../widgets/status.dart';
@@ -594,6 +595,7 @@ class SettingsScreen extends ConsumerWidget {
     back: true,
     children: [
       const LanguageSelector(),
+      const DisplaySettingsCard(),
       InfoCard(
         icon: Icons.folder_outlined,
         color: AppColors.violet,
