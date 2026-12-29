@@ -1,11 +1,8 @@
 <div align="center">
 
-# 🩺 MediGraph
+<img src="docs/medigraph-readme-banner.svg" alt="MediGraph — organize records, ask questions, see the source" width="100%" />
 
-### Your family’s health records, together.
-
-**Keep reports organized. Ask questions about your records. See the source behind every result.**
-
+<br />
 <br />
 
 ![Flutter](https://img.shields.io/badge/Flutter-cross--platform-5B3DF5?logo=flutter&logoColor=white)
@@ -15,8 +12,6 @@
 ![Graph](https://img.shields.io/badge/Knowledge%20Graph-Neo4j-008CC1?logo=neo4j&logoColor=white)
 
 </div>
-
-<br />
 
 > **MediGraph is a medical-record organization and information tool. It does not diagnose, prescribe, or replace advice from a qualified clinician.**
 
