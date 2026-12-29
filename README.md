@@ -10,10 +10,28 @@
 ![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)
 ![AI](https://img.shields.io/badge/Document%20AI-Sarvam-FF6B8A)
 ![Graph](https://img.shields.io/badge/Knowledge%20Graph-Neo4j-008CC1?logo=neo4j&logoColor=white)
+![Competition](https://img.shields.io/badge/Built%20for-Sarvam%20AI%20Competition-5B3DF5)
 
 </div>
 
 > **MediGraph is a medical-record organization and information tool. It does not diagnose, prescribe, or replace advice from a qualified clinician.**
+
+<div align="center">
+
+## 🏆 Built for the Sarvam AI competition
+
+MediGraph puts Sarvam AI APIs to work across **medical-document extraction** and a **multilingual voice assistant**—then connects those experiences to family records, reviewable results, and source pages.
+
+| Sarvam AI capability | What it does in MediGraph |
+| --- | --- |
+| **Document AI** | Classifies and extracts supported medical documents into fields for human review |
+| **Saaras v4** | Transcribes recorded questions |
+| **Sarvam Prism** | Routes requests and applies the assistant’s safety checks |
+| **Sarvam 105B** | Helps answer record-grounded questions and interpret navigation requests |
+| **Mayura v1** | Translates supported answers |
+| **Bulbul v4 Flash** | Speaks supported answers aloud |
+
+</div>
 
 ## ✨ What is MediGraph?
 
@@ -40,6 +58,7 @@ Medical reports can be scattered across folders, email, and family members’ ph
 
 - Upload **PDF, PNG, and JPEG** medical documents.
 - Classify and extract information from lab reports, prescriptions, discharge summaries, and bills through the FastAPI + Sarvam AI pipeline.
+- Use Sarvam Document AI as the extraction engine; returned fields are presented for review rather than treated as unquestioned medical truth.
 - Review extracted values, correct errors, and confirm before saving.
 - Browse a date-ordered medical timeline; filter records and review possible conflicts.
 - Compare the history of a recorded test.
@@ -50,6 +69,7 @@ Medical reports can be scattered across folders, email, and family members’ ph
 - Ask about records for the selected family profile by typing or voice recording.
 - Get answers grounded in available records, with source pages when a match is found.
 - Play supported spoken answers.
+- Use Sarvam speech recognition, language routing, answer, translation, and voice-generation services in the backend pipeline.
 - Medical diagnosis and medication advice are out of scope; consult a qualified clinician for those.
 
 ### 👪 Family, visits, and follow-ups
@@ -120,7 +140,7 @@ flowchart LR
 | App | Flutter / Dart | Mobile, web, and desktop interface, including dark mode and accessibility controls |
 | Identity and records | Supabase | Auth, Postgres, Row Level Security, private file storage |
 | API | FastAPI / Python | Upload, extraction, Q&A, and record workflows |
-| AI services | Sarvam AI | Document extraction and supported speech/language features |
+| AI services | Sarvam AI APIs | Document AI, Saaras v4, Prism, Sarvam 105B, Mayura v1, and Bulbul v4 Flash |
 | Optional graph | Neo4j | Medical-record relationship graph |
 
 ## 🚀 Run locally

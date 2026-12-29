@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="380" viewBox="0 0 1400 380" role="img" aria-labelledby="title desc">
   <title id="title">MediGraph — family medical records, together</title>
-  <desc id="desc">A violet and teal MediGraph banner with connected document, family, and health result cards.</desc>
+  <desc id="desc">MediGraph competition project featuring Sarvam AI, with connected medical document, family, and health result cards.</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#3213b9"/>
@@ -21,11 +21,11 @@
   <circle cx="830" cy="-30" r="70" fill="#ff6b8a" opacity=".35"/>
 
   <g font-family="Inter,Segoe UI,Arial,sans-serif" fill="#fff">
-    <text x="76" y="100" font-size="22" font-weight="700" letter-spacing="4" opacity=".82">FAMILY HEALTH, IN ONE PLACE</text>
+    <text x="76" y="100" font-size="19" font-weight="700" letter-spacing="3" opacity=".9">BUILT FOR THE SARVAM AI COMPETITION</text>
     <text x="72" y="188" font-size="76" font-weight="750" letter-spacing="-2">MediGraph</text>
     <text x="78" y="236" font-size="25" opacity=".9">Organize records. Ask questions. See the source.</text>
-    <rect x="78" y="277" width="182" height="46" rx="23" fill="#fff" opacity=".17"/>
-    <text x="102" y="307" font-size="17" font-weight="650">Flutter · Supabase · AI</text>
+    <rect x="78" y="277" width="272" height="46" rx="23" fill="#fff" opacity=".17"/>
+    <text x="99" y="307" font-size="17" font-weight="650">Flutter · Supabase · Sarvam AI</text>
   </g>
 
   <g filter="url(#shadow)">
