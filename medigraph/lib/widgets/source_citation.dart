@@ -5,6 +5,7 @@ import '../core/formatting.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import '../data/providers.dart';
+import 'hover_info.dart';
 
 class SourceCitation extends ConsumerWidget {
   const SourceCitation({super.key, required this.fact, required this.onOpen});
@@ -18,35 +19,41 @@ class SourceCitation extends ConsumerWidget {
         .value
         ?.where((d) => d.id == fact.docId)
         .firstOrNull;
-    return Card(
-      margin: const EdgeInsets.only(top: 8),
-      color: AppColors.background,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadii.input),
-        onTap: onOpen,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                doc?.title ?? 'Source document',
-                style: AppTextStyles.cardTitle,
-              ),
-              Text(
-                '${displayDate(doc?.date ?? fact.date)} · Page ${fact.page}',
-                style: AppTextStyles.cardSubtitle,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Extracted value: ${fact.name} — ${fact.value} ${fact.unit}',
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Open source →',
-                style: TextStyle(color: AppColors.violet),
-              ),
-            ],
+    return HoverInfo(
+      content: FactHoverDetails(
+        fact: fact,
+        titleOverride: doc?.title ?? fact.name,
+      ),
+      child: Card(
+        margin: const EdgeInsets.only(top: 8),
+        color: AppColors.background,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadii.input),
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  doc?.title ?? 'Source document',
+                  style: AppTextStyles.cardTitle,
+                ),
+                Text(
+                  '${displayDate(doc?.date ?? fact.date)} · Page ${fact.page}',
+                  style: AppTextStyles.cardSubtitle,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Extracted value: ${fact.name} — ${fact.value} ${fact.unit}',
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Open source →',
+                  style: TextStyle(color: AppColors.violet),
+                ),
+              ],
+            ),
           ),
         ),
       ),

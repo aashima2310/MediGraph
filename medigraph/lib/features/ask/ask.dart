@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +11,7 @@ import '../../core/language.dart';
 import '../../data/medical_repository.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
+import '../../widgets/ai_avatar.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/header_art.dart';
 import '../../widgets/screen.dart';
@@ -59,6 +61,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   >
   _messages = [];
   bool _busy = false;
+  String? _speakingUrl;
   String? _error;
   @override
   void initState() {
@@ -158,9 +161,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         );
       }
       _input.clear();
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        setState(() => _error = 'Could not get an answer. Please try again.');
+        final message = switch (error) {
+          UnsupportedError() =>
+            'Backend API is not connected. Launch with --dart-define=API_BASE_URL=http://127.0.0.1:8000.',
+          DioException(response: final res) when res?.statusCode == 401 =>
+            'Session expired or wrong project. Please sign in again.',
+          DioException(type: DioExceptionType.connectionError) ||
+          DioException(type: DioExceptionType.connectionTimeout) =>
+            'Could not reach the backend API. Check that uvicorn is running on API_BASE_URL.',
+          DioException(response: final res) when res?.statusCode != null =>
+            'Server error (${res!.statusCode}). Check backend logs and try again.',
+          _ => 'Could not get an answer. Please try again.',
+        };
+        setState(() => _error = message);
       }
     } finally {
       if (mounted) {
@@ -232,6 +247,23 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ),
     ),
     children: [
+      Center(
+        child: AiAvatar(
+          size: widget.embedded ? 88 : 72,
+          showStatusPill: true,
+          state: _speakingUrl != null
+              ? AiAvatarState.speaking
+              : _busy
+              ? AiAvatarState.thinking
+              : AiAvatarState.idle,
+          statusLabel: _speakingUrl != null
+              ? 'Speaking…'
+              : _busy
+              ? 'Thinking…'
+              : 'Tap mic or ask below',
+          onTap: widget.embedded ? () => context.push(AppRoutes.voice) : null,
+        ),
+      ),
       if (_messages.isEmpty && widget.embedded) ...[
         const LocalText('Try asking about a recorded result.'),
         for (final q in [
@@ -278,7 +310,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               ),
               for (final f in m.sources)
                 SourceCitation(fact: f, onOpen: () => openSource(context, f)),
-              if (m.audioUrl != null) AnswerPlayback(url: m.audioUrl!),
+              if (m.audioUrl != null)
+                AnswerPlayback(
+                  url: m.audioUrl!,
+                  onSpeakingChanged: (speaking) {
+                    if (!mounted) return;
+                    setState(() {
+                      if (speaking) {
+                        _speakingUrl = m.audioUrl;
+                      } else if (_speakingUrl == m.audioUrl) {
+                        _speakingUrl = null;
+                      }
+                    });
+                  },
+                ),
             ],
           ),
         ),

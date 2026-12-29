@@ -20,6 +20,7 @@ import '../../data/record_insights.dart';
 import '../../data/upload_previews.dart';
 import '../../data/workspace.dart';
 import '../../widgets/controls.dart';
+import '../../widgets/hover_info.dart';
 import '../../widgets/original_image_preview.dart';
 import '../../widgets/original_pdf_preview.dart';
 import '../../widgets/screen.dart';
@@ -538,31 +539,34 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             for (final f in entry.value) ...[
-                              InfoCard(
-                                icon: switch (timelineCategory(f.type)) {
-                                  TimelineCategory.tests =>
-                                    Icons.science_outlined,
-                                  TimelineCategory.visits =>
-                                    Icons.medical_services_outlined,
-                                  TimelineCategory.prescriptions =>
-                                    Icons.medication_outlined,
-                                  TimelineCategory.followUps =>
-                                    Icons.event_repeat_outlined,
-                                  TimelineCategory.admissions =>
-                                    Icons.local_hospital_outlined,
-                                  TimelineCategory.other =>
-                                    Icons.description_outlined,
-                                },
-                                color: AppColors.violet,
-                                title: f.name,
-                                subtitle: [
-                                  if (f.value.isNotEmpty)
-                                    '${f.value} ${f.unit}'.trim(),
-                                  'Page ${f.page}',
-                                ].join(' · '),
-                                onTap: () => openSource(context, f),
-                                trailing: const Icon(
-                                  Icons.chevron_right_rounded,
+                              HoverInfo(
+                                content: FactHoverDetails(fact: f),
+                                child: InfoCard(
+                                  icon: switch (timelineCategory(f.type)) {
+                                    TimelineCategory.tests =>
+                                      Icons.science_outlined,
+                                    TimelineCategory.visits =>
+                                      Icons.medical_services_outlined,
+                                    TimelineCategory.prescriptions =>
+                                      Icons.medication_outlined,
+                                    TimelineCategory.followUps =>
+                                      Icons.event_repeat_outlined,
+                                    TimelineCategory.admissions =>
+                                      Icons.local_hospital_outlined,
+                                    TimelineCategory.other =>
+                                      Icons.description_outlined,
+                                  },
+                                  color: AppColors.violet,
+                                  title: f.name,
+                                  subtitle: [
+                                    if (f.value.isNotEmpty)
+                                      '${f.value} ${f.unit}'.trim(),
+                                    'Page ${f.page}',
+                                  ].join(' · '),
+                                  onTap: () => openSource(context, f),
+                                  trailing: const Icon(
+                                    Icons.chevron_right_rounded,
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 8),

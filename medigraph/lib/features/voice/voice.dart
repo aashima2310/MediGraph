@@ -9,6 +9,7 @@ import 'package:record/record.dart';
 import '../../core/routes.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
+import '../../widgets/ai_avatar.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/screen.dart';
 import '../../widgets/visuals.dart';
@@ -55,6 +56,7 @@ class _VoiceScreenState extends State<VoiceScreen> {
   BytesBuilder _pcm = BytesBuilder();
   Uint8List? _wav;
   bool _recording = false;
+  bool _playingPreview = false;
   bool _busy = false;
   bool _micOff = false;
   String? _error;
@@ -126,12 +128,15 @@ class _VoiceScreenState extends State<VoiceScreen> {
 
   Future<void> _play() async {
     try {
+      setState(() => _playingPreview = true);
       await _player.setAudioSource(
         AudioSource.uri(Uri.dataFromBytes(_wav!, mimeType: 'audio/wav')),
       );
       await _player.play();
     } catch (_) {
       if (mounted) setState(() => _error = 'Could not play this recording.');
+    } finally {
+      if (mounted) setState(() => _playingPreview = false);
     }
   }
 
@@ -156,11 +161,30 @@ class _VoiceScreenState extends State<VoiceScreen> {
       SurfaceCard(
         child: Column(
           children: [
-            Icon(
-              _micOff ? Icons.mic_off_rounded : Icons.mic_rounded,
-              size: 52,
-              color: _micOff ? AppColors.danger : AppColors.pink,
+            AiAvatar(
+              size: 132,
+              showStatusPill: true,
+              state: _recording
+                  ? AiAvatarState.listening
+                  : _playingPreview
+                  ? AiAvatarState.speaking
+                  : _busy
+                  ? AiAvatarState.thinking
+                  : AiAvatarState.idle,
+              statusLabel: _micOff
+                  ? 'Microphone off'
+                  : _recording
+                  ? 'Listening…'
+                  : _playingPreview
+                  ? 'Playing back…'
+                  : 'Tap below to speak',
+              onTap: _busy
+                  ? null
+                  : _recording
+                  ? _stop
+                  : _start,
             ),
+            const SizedBox(height: 8),
             VoiceWaveform(active: _recording),
           ],
         ),
@@ -211,17 +235,37 @@ class _VoiceScreenState extends State<VoiceScreen> {
 }
 
 class AnswerPlayback extends StatefulWidget {
-  const AnswerPlayback({super.key, required this.url});
+  const AnswerPlayback({
+    super.key,
+    required this.url,
+    this.onSpeakingChanged,
+  });
   final String url;
+  final ValueChanged<bool>? onSpeakingChanged;
   @override
   State<AnswerPlayback> createState() => _AnswerPlaybackState();
 }
 
 class _AnswerPlaybackState extends State<AnswerPlayback> {
   final _player = AudioPlayer();
+  StreamSubscription<PlayerState>? _stateSub;
   bool _failed = false;
   bool _loaded = false;
   bool _loading = false;
+  bool _lastSpeaking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _stateSub = _player.playerStateStream.listen((state) {
+      final speaking =
+          state.playing && state.processingState != ProcessingState.completed;
+      if (speaking != _lastSpeaking) {
+        _lastSpeaking = speaking;
+        widget.onSpeakingChanged?.call(speaking);
+      }
+    });
+  }
 
   Future<void> _toggle(PlayerState state) async {
     try {
@@ -257,6 +301,11 @@ class _AnswerPlaybackState extends State<AnswerPlayback> {
 
   @override
   void dispose() {
+    if (_lastSpeaking) {
+      final callback = widget.onSpeakingChanged;
+      WidgetsBinding.instance.addPostFrameCallback((_) => callback?.call(false));
+    }
+    unawaited(_stateSub?.cancel());
     unawaited(_player.dispose());
     super.dispose();
   }
@@ -268,15 +317,77 @@ class _AnswerPlaybackState extends State<AnswerPlayback> {
       final state = snapshot.data ?? PlayerState(false, ProcessingState.idle);
       final playing =
           state.playing && state.processingState != ProcessingState.completed;
+      final avatarState = _loading
+          ? AiAvatarState.thinking
+          : playing
+          ? AiAvatarState.speaking
+          : AiAvatarState.idle;
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          OutlineButton(
-            label: _loading
-                ? 'Loading audio…'
-                : playing
-                ? 'Pause answer'
-                : 'Play answer',
-            onPressed: _loading ? null : () => _toggle(state),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: playing
+                  ? AppColors.teal.withValues(alpha: 0.08)
+                  : AppColors.background,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: playing
+                    ? AppColors.teal.withValues(alpha: 0.45)
+                    : AppColors.lilac,
+              ),
+            ),
+            child: Row(
+              children: [
+                AiAvatar(
+                  size: 46,
+                  state: avatarState,
+                  onTap: _loading ? null : () => _toggle(state),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _loading
+                            ? 'Preparing voice…'
+                            : playing
+                            ? 'MediGraph is speaking…'
+                            : 'Hear this answer',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        playing ? 'Tap avatar to pause' : 'Tap to speak aloud',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.navInactive,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton.filledTonal(
+                  tooltip: playing ? 'Pause answer' : 'Play answer',
+                  onPressed: _loading ? null : () => _toggle(state),
+                  icon: Icon(
+                    _loading
+                        ? Icons.hourglass_top_rounded
+                        : playing
+                        ? Icons.pause_rounded
+                        : Icons.volume_up_rounded,
+                  ),
+                ),
+              ],
+            ),
           ),
           if (_loaded)
             StreamBuilder<Duration?>(

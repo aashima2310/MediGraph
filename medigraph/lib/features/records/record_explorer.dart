@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/formatting.dart';
-import '../../core/config.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../data/record_insights.dart';
 import '../../data/record_graph.dart';
 import '../../widgets/controls.dart';
+import '../../widgets/hover_info.dart';
 import '../../widgets/screen.dart';
 import '../../widgets/status.dart';
 import 'records.dart';
@@ -357,41 +357,57 @@ class _GraphNode extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = _kindColor(node.kind);
-    return Material(
-      color: selected ? accent.withValues(alpha: .14) : AppColors.background,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: selected ? accent : accent.withValues(alpha: .45),
-          width: selected ? 2 : 1,
+    final hoverContent = node.fact != null
+        ? FactHoverDetails(
+            fact: node.fact!,
+            titleOverride: '${node.kind}: ${node.label}',
+            footer: 'Click node to inspect details',
+          )
+        : HoverInfoPanel(
+            title: node.label,
+            subtitle: 'Family profile root node in the knowledge graph.',
+            badge: node.kind,
+            badgeColor: accent,
+            icon: Icons.person_outline_rounded,
+          );
+    return HoverInfo(
+      content: hoverContent,
+      child: Material(
+        color: selected ? accent.withValues(alpha: .14) : AppColors.background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: selected ? accent : accent.withValues(alpha: .45),
+            width: selected ? 2 : 1,
+          ),
         ),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    node.kind,
-                    style: TextStyle(fontSize: 11, color: accent),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      node.kind,
+                      style: TextStyle(fontSize: 11, color: accent),
+                    ),
                   ),
                 ),
-              ),
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(node.label, maxLines: 1),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(node.label, maxLines: 1),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

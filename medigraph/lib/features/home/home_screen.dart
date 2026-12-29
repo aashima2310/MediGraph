@@ -9,6 +9,8 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../data/workspace.dart';
+import '../../widgets/ai_avatar.dart';
+import '../../widgets/hover_info.dart';
 import '../../widgets/scaffold.dart';
 import '../../widgets/screen.dart';
 import '../../widgets/tiles.dart';
@@ -62,17 +64,25 @@ class HomeScreen extends ConsumerWidget {
                               children: [
                                 for (final action in row)
                                   Expanded(
-                                    child: IconActionTile(
-                                      label: action.label,
-                                      icon: action.icon,
-                                      color: action.color,
-                                      onTap: () {
-                                        if (action.tab) {
-                                          context.go(action.route);
-                                        } else {
-                                          context.push(action.route);
-                                        }
-                                      },
+                                    child: HoverInfo(
+                                      content: HoverInfoPanel(
+                                        title: action.label,
+                                        subtitle: action.description,
+                                        icon: action.icon,
+                                        badgeColor: action.color,
+                                      ),
+                                      child: IconActionTile(
+                                        label: action.label,
+                                        icon: action.icon,
+                                        color: action.color,
+                                        onTap: () {
+                                          if (action.tab) {
+                                            context.go(action.route);
+                                          } else {
+                                            context.push(action.route);
+                                          }
+                                        },
+                                      ),
                                     ),
                                   ),
                               ],
@@ -89,6 +99,8 @@ class HomeScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        const _AiAssistantBanner(),
+                        const SizedBox(height: 16),
                         _HomeReminder(profileId: selectedId),
                         const SizedBox(height: 20),
                         RaisedCard(
@@ -283,15 +295,79 @@ class _SoftCircle extends StatelessWidget {
   );
 }
 
+class _AiAssistantBanner extends StatelessWidget {
+  const _AiAssistantBanner();
+
+  @override
+  Widget build(BuildContext context) => HoverInfo(
+    content: const HoverInfoPanel(
+      title: 'MediGraph AI Assistant',
+      subtitle:
+          'Ask questions by voice or text in English or Hindi. Every answer cites the exact report and page.',
+      badge: 'voice + proof',
+      badgeColor: AppColors.teal,
+      icon: Icons.auto_awesome_rounded,
+      rows: [
+        ('Voice', 'Saaras STT & Bulbul natural speech'),
+        ('Safety', 'No diagnoses — record-grounded only'),
+      ],
+    ),
+    child: RaisedCard(
+      child: Row(
+        children: [
+          AiAvatar(
+            size: 76,
+            showHoverInfo: false,
+            onTap: () => context.push(AppRoutes.voice),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('MediGraph AI', style: AppTextStyles.cardTitle),
+                const SizedBox(height: 2),
+                const Text(
+                  'Tap Speak to hear answers aloud from your records.',
+                  style: AppTextStyles.cardSubtitle,
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    FilledButton.tonalIcon(
+                      onPressed: () => context.push(AppRoutes.voice),
+                      icon: const Icon(Icons.mic_rounded, size: 18),
+                      label: const Text('Speak'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => context.go(AppRoutes.ask),
+                      icon: const Icon(Icons.chat_bubble_outline, size: 16),
+                      label: const Text('Ask'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _HomeAction {
   const _HomeAction(
     this.label,
+    this.description,
     this.icon,
     this.color,
     this.route, {
     this.tab = false,
   });
   final String label;
+  final String description;
   final IconData icon;
   final Color color;
   final String route;
@@ -302,18 +378,21 @@ const _actions = [
   [
     _HomeAction(
       'Add',
+      'Upload a lab report, prescription, bill, or discharge summary for AI extraction.',
       Icons.upload_file_outlined,
       AppColors.violet,
       AppRoutes.addDocument,
     ),
     _HomeAction(
       'Visit summary',
+      'Generate a concise doctor-visit summary and questions to ask.',
       Icons.medical_services_outlined,
       AppColors.pink,
       AppRoutes.doctorVisit,
     ),
     _HomeAction(
       'Timeline',
+      'Browse all extracted medical records sorted by date.',
       Icons.timeline_outlined,
       AppColors.teal,
       AppRoutes.timeline,
@@ -321,6 +400,7 @@ const _actions = [
     ),
     _HomeAction(
       'Compare',
+      'Track lab test trends and value changes across reports.',
       Icons.show_chart_outlined,
       AppColors.violet,
       AppRoutes.comparePicker,
@@ -329,6 +409,7 @@ const _actions = [
   [
     _HomeAction(
       'Reminders',
+      'Review and confirm follow-up tasks suggested from your reports.',
       Icons.notifications_none_rounded,
       AppColors.amber,
       AppRoutes.tasks,
@@ -336,6 +417,7 @@ const _actions = [
     ),
     _HomeAction(
       'Family',
+      'Manage separate record profiles for your family members.',
       Icons.people_outline_rounded,
       AppColors.violet,
       AppRoutes.family,
@@ -343,12 +425,14 @@ const _actions = [
     ),
     _HomeAction(
       'Insurance',
+      'Store insurance policy info and claim checklists.',
       Icons.health_and_safety_outlined,
       AppColors.teal,
       AppRoutes.insurance,
     ),
     _HomeAction(
       'Emergency',
+      'Quick access to emergency contact numbers and notes.',
       Icons.emergency_outlined,
       AppColors.pink,
       AppRoutes.emergencyCard,

@@ -150,6 +150,8 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                             for (final f in facts) displayShortDate(f.date),
                           ],
                           referenceLower: _lowerBound(facts),
+                          facts: facts,
+                          onTapBar: (f) => openSource(context, f),
                         ),
                       ],
                     ),

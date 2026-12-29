@@ -3,18 +3,24 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import '../data/models.dart';
+import 'hover_info.dart';
 
-/// A horizontally scrollable comparison with a zero baseline.
+/// A horizontally scrollable comparison with a zero baseline and hover details.
 class ResultBars extends StatelessWidget {
   const ResultBars({
     super.key,
     required this.values,
     required this.labels,
     this.referenceLower,
+    this.facts,
+    this.onTapBar,
   });
   final List<double> values;
   final List<String> labels;
   final double? referenceLower;
+  final List<MedicalFact>? facts;
+  final ValueChanged<MedicalFact>? onTapBar;
 
   @override
   Widget build(BuildContext context) {
@@ -71,19 +77,18 @@ class ResultBars extends StatelessWidget {
                               height: 132,
                               child: Align(
                                 alignment: Alignment.bottomCenter,
-                                child: SizedBox(
+                                child: _ResultBarItem(
                                   width: math.min(42, slot * .62),
                                   height: 132 * values[i] / maximum,
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      color: i.isEven
-                                          ? AppColors.violet
-                                          : AppColors.pink,
-                                      borderRadius: const BorderRadius.vertical(
-                                        top: Radius.circular(8),
-                                      ),
-                                    ),
-                                  ),
+                                  color: i.isEven
+                                      ? AppColors.violet
+                                      : AppColors.pink,
+                                  value: values[i],
+                                  label: labels[i],
+                                  fact: facts != null && i < facts!.length
+                                      ? facts![i]
+                                      : null,
+                                  onTap: onTapBar,
                                 ),
                               ),
                             ),
@@ -111,6 +116,83 @@ class ResultBars extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _ResultBarItem extends StatefulWidget {
+  const _ResultBarItem({
+    required this.width,
+    required this.height,
+    required this.color,
+    required this.value,
+    required this.label,
+    this.fact,
+    this.onTap,
+  });
+
+  final double width;
+  final double height;
+  final Color color;
+  final double value;
+  final String label;
+  final MedicalFact? fact;
+  final ValueChanged<MedicalFact>? onTap;
+
+  @override
+  State<_ResultBarItem> createState() => _ResultBarItemState();
+}
+
+class _ResultBarItemState extends State<_ResultBarItem> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = AnimatedContainer(
+      duration: const Duration(milliseconds: 140),
+      width: widget.width,
+      height: widget.height,
+      decoration: BoxDecoration(
+        color: _hovered ? widget.color : widget.color.withValues(alpha: 0.88),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+        boxShadow: _hovered
+            ? [
+                BoxShadow(
+                  color: widget.color.withValues(alpha: 0.35),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : const [],
+      ),
+    );
+
+    final tooltipContent = widget.fact != null
+        ? FactHoverDetails(
+            fact: widget.fact!,
+            footer: widget.onTap != null ? 'Click bar to open source' : null,
+          )
+        : HoverInfoPanel(
+            title: '${widget.value}',
+            subtitle: widget.label,
+            icon: Icons.bar_chart_rounded,
+          );
+
+    return HoverInfo(
+      content: tooltipContent,
+      child: MouseRegion(
+        cursor: widget.fact != null && widget.onTap != null
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          onTap: widget.fact != null && widget.onTap != null
+              ? () => widget.onTap!(widget.fact!)
+              : null,
+          child: bar,
+        ),
+      ),
     );
   }
 }
