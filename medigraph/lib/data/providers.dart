@@ -29,7 +29,8 @@ final authUserProvider = StreamProvider<User?>((ref) async* {
 
 final databaseRepositoryProvider = Provider<DatabaseMedicalRepository?>((ref) {
   final client = ref.watch(supabaseClientProvider);
-  final user = ref.watch(authUserProvider).value;
+  final auth = ref.watch(authUserProvider);
+  final user = auth.hasValue ? auth.value : client?.auth.currentUser;
   if (client == null || user == null) return null;
   return DatabaseMedicalRepository(
     SupabaseRecordRows(client),
@@ -87,7 +88,8 @@ final profilesProvider = FutureProvider<List<FamilyProfile>>(
 );
 
 final documentsProvider = FutureProvider.family<List<MedicalDocument>, String>(
-  (ref, id) => ref.watch(medicalRepositoryProvider).documents(id),
+  (ref, id) async =>
+      id.isEmpty ? const [] : ref.watch(medicalRepositoryProvider).documents(id),
 );
 
 final originalDocumentProvider =
@@ -105,18 +107,18 @@ final originalDocumentProvider =
     });
 
 class SelectedProfile extends Notifier<String> {
-  String _selected = 'p1';
+  String _selected = '';
   @override
   String build() {
     if (ref.watch(databaseRepositoryProvider) != null) {
       final profiles = ref.watch(profilesProvider).value;
-      if (profiles != null &&
-          profiles.isNotEmpty &&
-          !profiles.any((p) => p.id == _selected)) {
+      if (profiles == null || profiles.isEmpty) return '';
+      if (!profiles.any((p) => p.id == _selected)) {
         _selected = profiles.first.id;
       }
+      return _selected;
     }
-    return _selected;
+    return _selected.isEmpty ? 'p1' : _selected;
   }
 
   void select(String id) {
@@ -130,5 +132,6 @@ final selectedProfileProvider = NotifierProvider<SelectedProfile, String>(
 );
 
 final timelineProvider = FutureProvider.family<List<MedicalFact>, String>(
-  (ref, id) => ref.watch(medicalRepositoryProvider).timeline(id),
+  (ref, id) async =>
+      id.isEmpty ? const [] : ref.watch(medicalRepositoryProvider).timeline(id),
 );

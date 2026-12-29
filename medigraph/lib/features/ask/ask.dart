@@ -79,6 +79,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final repository = ref.read(medicalRepositoryProvider);
     if (repository is! ApiMedicalRepository) return;
     final profileId = ref.read(selectedProfileProvider);
+    if (profileId.isEmpty) return;
     setState(() => _busy = true);
     try {
       final turns = await repository.chatHistory(profileId);
@@ -133,7 +134,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           )),
         );
       } else {
-        final profileId = ref.read(selectedProfileProvider);
+        var profileId = ref.read(selectedProfileProvider);
+        if (profileId.isEmpty) {
+          final profiles = await ref.read(profilesProvider.future);
+          if (profiles.isEmpty) throw StateError('No profile loaded.');
+          profileId = profiles.first.id;
+          ref.read(selectedProfileProvider.notifier).select(profileId);
+        }
         final result = await ref
             .read(medicalRepositoryProvider)
             .ask(
