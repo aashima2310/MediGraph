@@ -65,12 +65,20 @@ class _AddDocumentScreenState extends ConsumerState<AddDocumentScreen> {
         name = file.name;
       }
       if (!mounted) return;
+      var uploadProfileId = ref.read(selectedProfileProvider);
+      if (uploadProfileId.isEmpty) {
+        final profiles = await ref.read(profilesProvider.future);
+        if (profiles.isEmpty) throw StateError('No profile loaded.');
+        uploadProfileId = profiles.first.id;
+        ref.read(selectedProfileProvider.notifier).select(uploadProfileId);
+      }
+      if (!mounted) return;
       final result = await ref
           .read(medicalRepositoryProvider)
           .upload(
             Uint8List.fromList(bytes),
             name,
-            ref.read(selectedProfileProvider),
+            uploadProfileId,
           );
       if (mounted) {
         if (!sample) {

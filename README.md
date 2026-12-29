@@ -9,16 +9,20 @@
 [![Team](https://img.shields.io/badge/Team-Hacker%20of%20Hackathon-635BFF?style=for-the-badge)](https://github.com/aashima2310/MediGraph)
 
 [![Flutter](https://img.shields.io/badge/Flutter-Web%20%7C%20Mobile%20%7C%20Desktop-02569B?style=flat-square&logo=flutter&logoColor=white)](https://flutter.dev)
-[![FastAPI](https://img.shields.io/badge/FastAPI-Python%203.11-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Python%203.11%2B-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![Sarvam AI](https://img.shields.io/badge/Sarvam%20AI-STT%20%7C%20LLM%20%7C%20Translate%20%7C%20TTS-7C3AED?style=flat-square)](https://www.sarvam.ai)
 [![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth%20%2B%20RLS-3FCF8E?style=flat-square&logo=supabase&logoColor=white)](https://supabase.com)
 [![Neo4j Aura](https://img.shields.io/badge/Neo4j%20Aura-Knowledge%20Graph-008CC1?style=flat-square&logo=neo4j&logoColor=white)](https://neo4j.com/cloud/aura/)
 
 **Your family's health story, in one place — with proof.**
 
-[Live Demo](https://medigraphx.netlify.app) · [Meet MediGraph AI](#-meet-medigraph-ai) · [Architecture](#-architecture) · [Features](#-key-features) · [Quick Start](#-quick-start) · [Team](#-team-hacker-of-hackathon)
+[Live Demo](https://medigraphx.netlify.app) · [Meet MediGraph AI](#-meet-medigraph-ai) · [Workflow](#-from-report-to-answer) · [Architecture](#-architecture) · [Features](#-key-features) · [Quick Start](#-quick-start) · [Team](#-team-hacker-of-hackathon)
 
 </div>
+
+<br />
+
+> **MediGraph helps families organize medical records and understand what is written in them. It does not diagnose, prescribe, or replace a qualified clinician.**
 
 ---
 
@@ -65,6 +69,23 @@ Instead of a plain text box, MediGraph welcomes users with an articulated **60 F
     </td>
   </tr>
 </table>
+
+---
+
+## 🔄 From Report to Answer
+
+<div align="center">
+<img src="docs/medigraph-workflow.svg" alt="Add a report, Sarvam AI extracts details, you review, data is saved securely, then ask with source citations" width="100%" />
+</div>
+
+1. The app sends an uploaded report (PDF, PNG, or JPEG) to the configured FastAPI service.
+2. FastAPI asks **Sarvam Document AI** to classify and extract supported fields.
+3. You review, correct, and confirm the extracted values before saving.
+4. Confirmed records are stored through Supabase with Row Level Security and private storage.
+5. Ask questions by text or voice, compare results, or jump straight to the cited source page.
+6. An optional **Neo4j Aura** knowledge graph connects profiles, documents, tests, and results.
+
+> **Extraction needs the backend.** `API_BASE_URL` must point to FastAPI. Uploading directly to Supabase Storage without the API saves the file but does not run OCR or create extracted test results.
 
 ---
 
@@ -115,24 +136,32 @@ flowchart LR
 ## ✨ Key Features
 
 - **📄 Multi-Document AI Extraction with Proof**
-  Classifies and parses `lab_report`, `prescription`, `discharge_summary`, and `bill` uploads. Validates dates, units, and confidence thresholds while overlaying **bounding-box source proof** on the original image or PDF.
+  Classifies and parses `lab_report`, `prescription`, `discharge_summary`, and `bill` uploads. Validates dates, units, and confidence thresholds while overlaying **bounding-box source proof** on the original image or PDF when coordinates are returned.
 - **🎙️ 6-Stage Sarvam AI Voice & RAG Pipeline**
   1. `saaras:v4` — Speech-to-Text
-  2. `sarvam-prism` — Intent routing
+  2. `sarvam-prism` — Intent routing & safety checks
   3. Grounded RAG retrieval over verified facts & document text (with Indian lab-test aliases via `src/naming.py`)
   4. `sarvam-105b-conversations` — Evidence-backed answer generation
-  5. `mayura:v1` — Translation (English ↔ Hindi)
+  5. `mayura:v1` — Translation
   6. `bulbul:v4-flash` — Natural voice reply served via `/audio/{audio_id}`
 - **🕸️ Neo4j Aura Knowledge Graph**
   Connects family profiles, uploaded documents, lab tests, and medical facts into an explorable graph (`GET /graph/{profile_id}` and `POST /graph/sync/{profile_id}`), backed by Windows-safe TLS verification (`truststore`) and an optional standalone `graph_service/` microservice.
-- **👴 Senior-Friendly Mode, Dark Mode & Bilingual UI**
-  Adjustable text scaling, bold typography, high contrast, app-wide Dark Mode, and instant English/Hindi switching designed specifically for older adults and caregivers.
+- **👴 Senior-Friendly Mode & Dark Mode**
+  | Setting | Benefit |
+  | :--- | :--- |
+  | Text size | Standard, large, or extra-large text |
+  | Bold text | Easier-to-distinguish interface typography |
+  | High contrast | Stronger contrast across text and controls |
+  | Senior-Friendly Mode | Applies extra-large text, bold text, and high contrast together |
+  | Dark mode | Comfortable darker color theme across every screen |
+- **🌏 Language Support**
+  The app UI currently lets users switch between **English and Hindi**. The backend includes voice/answer language mappings for English, Hindi, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, and Punjabi (not all selectable in the UI yet).
 - **💊 Smart Medicine Reminder Prompt**
   When a prescription is extracted, MediGraph detects the prescribed medicines and asks *"Should I add reminders for these?"* — confirming creates tracked reminders in one tap.
 - **🏥 Nearby Care & Voice Appointment Reminders**
-  Finds nearby doctors or pharmacies using **real clickable Google Maps search links** (no fabricated clinic addresses, phone numbers, or ratings) and turns spoken appointment requests into drafted reminders saved to `medigraph.reminders`.
+  Finds nearby doctors, pharmacies, labs, or hospitals using **real clickable Google Maps search links** (no fabricated addresses, phone numbers, or ratings) and turns spoken appointment requests into drafted reminders saved to `medigraph.reminders`.
 - **🧬 Health Profile, Family Switcher & Live BMI**
-  Manage multiple family members with age, gender, height, weight, blood group, allergies, and conditions — automatically feeding personalized context into AI answers and computing live BMI.
+  Manage multiple family members with age, gender, height, weight, blood group, allergies, conditions, insurance details, and emergency contacts — feeding personalized context into AI answers and showing informational BMI when height and weight are provided.
 - **📊 Compare Trends, Conflict Detection & Visit Prep**
   Numeric trend comparisons (`delta` and direction), cross-document conflict flagging, structured **Doctor Visit Prep** summaries, and insurance **Claims Checklists**.
 - **💬 Hover-to-Info Guidance**
@@ -144,7 +173,10 @@ flowchart LR
 
 ```text
 MediGraph/
-├── docs/assets/          # README hero banner, avatar poses & animated GIF
+├── docs/
+│   ├── assets/           # README hero banner, avatar poses & animated GIF
+│   ├── medigraph-readme-banner.svg
+│   └── medigraph-workflow.svg
 ├── medigraph/            # Flutter app (web, mobile, desktop)
 │   └── lib/
 │       ├── core/         # Config, theme, display prefs, EN/HI localization
@@ -174,41 +206,67 @@ MediGraph/
 
 ### 1. Backend API (FastAPI)
 
-```bash
-cp .env.example .env
+```powershell
+# PowerShell (use `cp .env.example .env` on macOS/Linux)
+Copy-Item .env.example .env
 # Fill in SARVAM_API_KEY, SUPABASE_URL, and SUPABASE_SERVICE_ROLE_KEY
 
-pip install -r requirements.txt
-uvicorn src.api:app --reload --port 8000
+python -m pip install -r requirements.txt
+python -m uvicorn src.api:app --reload --host 127.0.0.1 --port 8000
 ```
+
+Open `http://127.0.0.1:8000/health` to confirm the API is running.
 
 ### 2. Flutter App (Web, Mobile, or Desktop)
 
-```bash
+```powershell
 cd medigraph
 flutter pub get
-flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000
+flutter run -d chrome --dart-define=USE_MOCK=false --dart-define=API_BASE_URL=http://127.0.0.1:8000
 ```
 
-Run in mock demo mode without a backend:
+Use `-d edge` for Edge. Android emulators commonly reach the host at `http://10.0.2.2:8000`.
 
-```bash
+<details>
+<summary><strong>Run the fictional local demo</strong></summary>
+
+```powershell
+cd medigraph
 flutter run --dart-define=USE_MOCK=true
 ```
 
-For Supabase runtime configuration details, see [medigraph/SUPABASE_SETUP.md](medigraph/SUPABASE_SETUP.md) and [medigraph/supabase.runtime.example.json](medigraph/supabase.runtime.example.json).
+Demo records are fictional; demo uploads do not run live extraction.
+
+</details>
+
+<details>
+<summary><strong>Connect Flutter to a different Supabase project</strong></summary>
+
+Pass the project URL and **publishable** key as Dart defines. Never pass a service-role key to Flutter.
+
+```powershell
+flutter run -d chrome `
+  --dart-define=SUPABASE_URL=https://your-project-ref.supabase.co `
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=your_publishable_key `
+  --dart-define=USE_MOCK=false `
+  --dart-define=API_BASE_URL=http://127.0.0.1:8000
+```
+
+</details>
+
+For more details, see [medigraph/SUPABASE_SETUP.md](medigraph/SUPABASE_SETUP.md) and [medigraph/supabase.runtime.example.json](medigraph/supabase.runtime.example.json).
 
 ### 3. Neo4j Aura Knowledge Graph & Backfill (Optional)
 
 Add `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`, and `NEO4J_DATABASE` to `.env`, then sync existing Supabase records into Neo4j:
 
-```bash
+```powershell
 python scripts/sync_supabase_to_neo4j.py
 ```
 
 For local Docker Neo4j, use `docker-compose.neo4j.yml`. For the standalone microservice, see [graph_service/README.md](graph_service/README.md) and launch Flutter with:
 
-```bash
+```powershell
 flutter run --dart-define=GRAPH_API_BASE_URL=http://127.0.0.1:8001
 ```
 
@@ -273,7 +331,7 @@ See [supabase/README.md](supabase/README.md) for schema notes and RLS details.
 
 ## 🧪 Running Tests
 
-```bash
+```powershell
 # Backend unit tests
 python -m unittest discover -s tests -v
 
@@ -282,8 +340,19 @@ pytest graph_service/tests/test_graph.py
 
 # Flutter widget & feature tests
 cd medigraph
+dart format .
+flutter analyze
 flutter test
 ```
+
+---
+
+## 🔐 Privacy &amp; Safe Use
+
+- Medical records are sensitive personal data — keep `.env` and Supabase service-role keys strictly server-side.
+- AI extraction can miss or misread text; always review values before confirming them.
+- Verify Supabase Row Level Security (RLS), storage policies, and OAuth redirect URLs before deployment.
+- See [the web deployment workflow](.github/workflows/deploy-web.yml) for automated Netlify builds.
 
 ---
 
@@ -293,15 +362,16 @@ Built with ❤️ for accessible, verifiable family healthcare by **Team Hacker 
 
 | Member | GitHub |
 | :--- | :--- |
-| **Adwit Tiwari** | Contributor |
+| **Adwit Tiwari** | [@Adwit-webdev](https://github.com/Adwit-webdev) |
 | **Aashima** | [@aashima2310](https://github.com/aashima2310) |
 | **Shrawan** | [@shrawanprajapati](https://github.com/shrawanprajapati) |
-| **Shrawani Adbalbar** | Contributor |
+| **Shrawani Adbalbar** | — |
 
 ---
 
 <div align="center">
 
-<sub><b>Disclaimer:</b> MediGraph organizes personal medical records and provides evidence-linked summaries — it does not provide medical diagnoses or replace licensed clinicians. Nearby care suggestions open real Google Maps search links, and appointment requests create reminders rather than booking directly with hospitals.</sub>
+<sub><b>One family workspace. Clearer records. Sources you can check.</b><br />
+MediGraph organizes personal medical records and provides evidence-linked summaries — it does not provide medical diagnoses or replace licensed clinicians. Nearby care suggestions open real Google Maps search links, and appointment requests create reminders rather than booking directly with hospitals.</sub>
 
 </div>
